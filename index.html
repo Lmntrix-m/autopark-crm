@@ -101,6 +101,45 @@
     .meta { font-size: 12.5px; color: var(--hint); margin-bottom: 8px; line-height: 1.45; }
     .meta strong { color: var(--text); }
 
+    .calc-res-box {
+      margin-top: 10px; padding: 10px; border-radius: 10px;
+      background: rgba(36, 129, 204, 0.08); border: 1px solid rgba(36, 129, 204, 0.3);
+      font-size: 12.5px; line-height: 1.5;
+    }
+    .calc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 6px; }
+    .calc-step { background: var(--card-bg); border-radius: 8px; padding: 7px 6px; text-align: center; border: 1px solid rgba(128,128,128,0.18); }
+    .calc-step-lbl { font-size: 10.5px; color: var(--hint); }
+    .calc-step-val { font-size: 13.5px; font-weight: 700; margin-top: 2px; }
+    .osago-car-fin {
+      padding: 7px 9px; border-radius: 8px; background: var(--bg);
+      border: 1px solid rgba(128,128,128,0.22); font-size: 12px; line-height: 1.4; margin-bottom: 8px;
+    }
+    .insured-box {
+      padding: 8px 9px; border-radius: 9px; background: var(--bg);
+      border: 1px solid rgba(36, 129, 204, 0.28); font-size: 12px; margin-bottom: 8px;
+    }
+    .insured-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-weight: 700; margin-bottom: 5px;
+    }
+    .insured-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 0; border-top: 1px dashed rgba(128,128,128,0.22);
+    }
+    .insured-rm-lbl {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px;
+      color: #dc2626; font-weight: 600; white-space: nowrap; cursor: pointer;
+    }
+    .insured-rm-lbl input { width: 15px; height: 15px; accent-color: #dc2626; }
+    .insured-add-lbl {
+      display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px;
+      border-top: 1px dashed rgba(128,128,128,0.22); font-size: 11.5px; color: #16a34a; font-weight: 600; cursor: pointer;
+    }
+    .insured-add-lbl input { width: 15px; height: 15px; accent-color: #16a34a; }
+    .insured-tag-old {
+      font-size: 10px; padding: 1px 5px; border-radius: 5px; background: #fee2e2; color: #b91c1c; font-weight: 700; margin-left: 4px;
+    }
+
     .uin-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 13.5px; }
     .fine-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
     .fine-link {
@@ -504,9 +543,88 @@
     </div>
 
     <div id="osagoSection" class="hidden">
-      <div class="evening-bar hidden" id="osagoSyncBar">
-        <button class="btn-evening" id="btnSyncOsago" onclick="syncOsagoFromGmailNow(this)">🔄 Проверить и обновить ОСАГО из Gmail (30 дн.)</button>
+      <div class="evening-bar hidden" id="osagoTopBar">
+        <select id="osagoYearSelect" onchange="loadOsagoSummary()" style="flex:1;"></select>
+        <button class="btn-copy" style="white-space:nowrap;" onclick="toggleOsagoCalc()">🧮 Кальк.</button>
+        <button class="btn-save" id="btnSyncOsago" style="white-space:nowrap;" onclick="syncOsagoFromGmailNow(this)">🔄 Gmail</button>
       </div>
+
+      <div id="osagoCalcPanel" class="card hidden">
+        <div class="card-top">
+          <span style="font-weight:700;font-size:14px;">🧮 Калькулятор ОСАГО такси (ЦБ РФ)</span>
+          <span class="status-pill st-info">6 – 3 – 3</span>
+        </div>
+        <div class="doc-edit">
+          <div class="field-group full">
+            <label class="field-lbl" for="oc_car">Автомобиль (подставит мощность и стаж)</label>
+            <select id="oc_car" onchange="onCalcCarChange()"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-lbl" for="oc_tb">Базовый тариф ТБ (₽)</label>
+            <div style="display:flex;gap:4px;">
+              <input type="text" inputmode="numeric" id="oc_tb" class="field-input" value="12000" oninput="recalcOsagoUi()">
+              <button type="button" class="btn-mini" onclick="saveCalcDefaultTb(this)" title="Сохранить ТБ по умолчанию">💾</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-lbl" for="oc_kt">Регион КТ (Красноярск)</label>
+            <input type="text" inputmode="decimal" id="oc_kt" class="field-input" value="1.56" oninput="recalcOsagoUi()">
+          </div>
+          <div class="field-group">
+            <label class="field-lbl" for="oc_km">Мощность авто (КМ)</label>
+            <select id="oc_km" onchange="recalcOsagoUi()">
+              <option value="0.6">до 50 л.с. (0.6)</option>
+              <option value="1.0">51–70 л.с. (1.0)</option>
+              <option value="1.1" selected>71–100 л.с. — Fit/Insight (1.1)</option>
+              <option value="1.2">101–120 л.с. (1.2)</option>
+              <option value="1.4">121–150 л.с. (1.4)</option>
+              <option value="1.6">свыше 150 л.с. (1.6)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-lbl" for="oc_mode">Режим полиса (КО)</label>
+            <select id="oc_mode" onchange="recalcOsagoUi()">
+              <option value="limited">Ограниченный (1.0)</option>
+              <option value="multidrive">Мультидрайв (2.32)</option>
+            </select>
+          </div>
+          <div class="field-group full">
+            <label class="field-lbl" for="oc_kbm">КБМ водителя (15 ступеней ЦБ РФ)</label>
+            <select id="oc_kbm" onchange="recalcOsagoUi()">
+              <option value="0.46">0.46 — Класс 13 (макс. скидка)</option>
+              <option value="0.52">0.52 — Класс 12</option>
+              <option value="0.57">0.57 — Класс 11</option>
+              <option value="0.63">0.63 — Класс 10</option>
+              <option value="0.68">0.68 — Класс 9</option>
+              <option value="0.74">0.74 — Класс 8</option>
+              <option value="0.78">0.78 — Класс 7</option>
+              <option value="0.83">0.83 — Класс 6</option>
+              <option value="0.91">0.91 — Класс 5</option>
+              <option value="1.00">1.00 — Класс 4</option>
+              <option value="1.17" selected>1.17 — Класс 3 (базовый / новичок)</option>
+              <option value="1.76">1.76 — Класс 2</option>
+              <option value="2.25">2.25 — Класс 1</option>
+              <option value="2.94">2.94 — Класс 0</option>
+              <option value="3.92">3.92 — Класс М (макс. аварийность)</option>
+            </select>
+          </div>
+          <div class="field-group" id="oc_age_wrap">
+            <label class="field-lbl" for="oc_age">Возраст водителя (лет)</label>
+            <input type="text" inputmode="numeric" id="oc_age" class="field-input" value="32" oninput="recalcOsagoUi()">
+          </div>
+          <div class="field-group" id="oc_exp_wrap">
+            <label class="field-lbl" for="oc_exp">Стаж вождения (лет)</label>
+            <input type="text" inputmode="numeric" id="oc_exp" class="field-input" value="5" oninput="recalcOsagoUi()">
+          </div>
+        </div>
+        <div id="oc_result" class="calc-res-box"></div>
+        <div class="actions">
+          <button type="button" class="btn-copy" style="width:100%;" onclick="copyOsagoCalcResult(this)">📋 Скопировать расчёт</button>
+        </div>
+      </div>
+
+      <div id="osagoSummaryBox"></div>
+
       <div class="filters">
         <button class="chip active" onclick="filterOsago('all', this)">По порядку парка</button>
         <button class="chip" onclick="filterOsago('urgent', this)">Сначала срочные</button>
@@ -600,6 +718,17 @@
     const OIL_INTERVAL_KM = 7000;
     const OIL_WARN_KM = 1000;
 
+    const OSAGO_KVS_TABLE = [
+      { maxAge: 21, vals: [2.27, 1.92, 1.84, 1.65, 1.62, 1.62, 1.62, 1.62] },
+      { maxAge: 24, vals: [1.88, 1.72, 1.71, 1.13, 1.10, 1.09, 1.09, 1.09] },
+      { maxAge: 29, vals: [1.72, 1.60, 1.54, 1.09, 1.08, 1.07, 1.02, 1.02] },
+      { maxAge: 34, vals: [1.56, 1.50, 1.48, 1.05, 1.04, 1.01, 0.97, 0.95] },
+      { maxAge: 39, vals: [1.54, 1.47, 1.46, 1.00, 0.97, 0.95, 0.94, 0.93] },
+      { maxAge: 49, vals: [1.50, 1.44, 1.43, 0.96, 0.95, 0.94, 0.93, 0.91] },
+      { maxAge: 59, vals: [1.46, 1.40, 1.39, 0.93, 0.92, 0.91, 0.90, 0.86] },
+      { maxAge: 99, vals: [1.43, 1.36, 1.35, 0.91, 0.90, 0.89, 0.88, 0.83] }
+    ];
+
     const FALLBACK_PERMS_META = [
       { key: 'fleet_view',     icon: '🚗', shortLabel: 'Авто: просм.' },
       { key: 'fleet_edit',     icon: '✏️', shortLabel: 'Авто: правка' },
@@ -630,6 +759,8 @@
     let allFines = [];
     let allBlacklist = [];
     let accessData = null;
+    let osagoSummaryData = null;
+    let osagoYearsInitialized = false;
     let currentUser = null;
     let currentFilter = 'all';
     let currentDriverFilter = 'all';
@@ -660,6 +791,11 @@
       if (permKey === 'osago_to_view' && perms.includes('osago_to_edit')) return true;
       if (permKey === 'dayoff' && perms.includes('payments')) return true;
       return false;
+    }
+
+    function normPlateKey(raw) {
+      const map = { A:'А', B:'В', E:'Е', K:'К', M:'М', H:'Н', O:'О', P:'Р', C:'С', T:'Т', Y:'У', X:'Х' };
+      return String(raw || '').toUpperCase().replace(/\s+/g, '').replace(/[ABEKMHOPCTYX]/g, ch => map[ch] || ch);
     }
 
     function notifyUser(message) {
@@ -859,6 +995,15 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
+    function addMonthsIso(isoStr, months) {
+      const p = String(isoStr || todayIsoLocal()).split('-').map(Number);
+      if (p.length !== 3) return todayIsoLocal();
+      const d = new Date(p[0], p[1] - 1 + months, p[2]);
+      d.setDate(d.getDate() - 1);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
     function diffDaysInclusive(isoFrom, isoTo) {
       if (!isoFrom || !isoTo) return 1;
       const f = isoFrom.split('-').map(Number), t = isoTo.split('-').map(Number);
@@ -1024,6 +1169,21 @@
       if (dl) {
         dl.innerHTML = allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.model || '')}${c.status ? ' • ' + escapeHtml(c.status) : ''}</option>`).join('');
       }
+      if (!osagoYearsInitialized) {
+        const oSel = document.getElementById('osagoYearSelect');
+        if (oSel) {
+          const curY = new Date().getFullYear();
+          oSel.innerHTML = `<option value="${curY}">Счёт ОСАГО: ${curY} г.</option><option value="${curY - 1}">Счёт ОСАГО: ${curY - 1} г.</option><option value="all">Счёт ОСАГО: всё время</option>`;
+        }
+        osagoYearsInitialized = true;
+      }
+      const ocCar = document.getElementById('oc_car');
+      if (ocCar) {
+        const prev = ocCar.value;
+        ocCar.innerHTML = '<option value="">— Без привязки к авто —</option>' +
+          allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}${c.driverName ? ' (' + escapeHtml(c.driverName.split(' ')[0]) + ')' : ''}</option>`).join('');
+        if (prev) ocCar.value = prev;
+      }
     }
 
     function getAllowedTabs() {
@@ -1070,7 +1230,9 @@
         document.getElementById('btnNewForm').classList.toggle('hidden', !(hasPerm('drivers_manage') || hasPerm('moderation')));
         document.getElementById('driversEveningBar').classList.toggle('hidden', !hasPerm('payments'));
         document.getElementById('drvFilterDebt').classList.toggle('hidden', !(hasPerm('drivers_manage') || hasPerm('payments')));
-        document.getElementById('osagoSyncBar').classList.toggle('hidden', !hasPerm('osago_to_edit'));
+        const canOsagoFin = hasPerm('osago_to_edit') || hasPerm('finance');
+        document.getElementById('osagoTopBar').classList.toggle('hidden', !canOsagoFin);
+        document.getElementById('btnSyncOsago').classList.toggle('hidden', !hasPerm('osago_to_edit'));
         document.getElementById('oilBroadcastBar').classList.toggle('hidden', !hasPerm('osago_to_edit'));
 
         const allowedTabs = getAllowedTabs();
@@ -1114,13 +1276,14 @@
     }
 
     async function syncOsagoFromGmailNow(btn) {
-      const old = btn.textContent; btn.textContent = 'ИИ проверяет полисы в Gmail...'; btn.disabled = true;
+      const old = btn.textContent; btn.textContent = 'ИИ проверяет...'; btn.disabled = true;
       try {
         const res = await callApi('syncOsagoGmail', { daysBack: '30' }, 55000);
         notifyUser(
           `🛡️ Проверка ОСАГО в Gmail завершена!\n` +
-          `• Новых писем обработано: ${res.checked || 0}\n` +
-          `• Обновлено в таблице: ${res.updated || 0}\n` +
+          `• Писем обработано: ${res.checked || 0}\n` +
+          `• Обновлено полисов: ${res.updated || 0}\n` +
+          `• Записано в Журнал ОСАГО: ${res.loggedFinance || 0}\n` +
           `• Пропущено старых: ${res.skippedOlder || 0}`
         );
         await loadInitial();
@@ -1329,7 +1492,7 @@
       finally { btn.textContent = old; btn.disabled = false; }
     }
 
-    /* ==================== ЭТАП 3 + ЧЕКИ НПД: ФИНАНСЫ И РЕМОНТЫ ==================== */
+    /* ==================== ФИНАНСЫ, НПД И РЕМОНТЫ ==================== */
 
     function toggleQuickExpForm() { document.getElementById('quickExpForm').classList.toggle('hidden'); }
 
@@ -1798,7 +1961,6 @@
       try { await callApi('deleteSpamApp', { appId: item.appId }, 20000); notifyUser('🗑 Спам-заявка удалена.'); await loadInitial(); }
       catch (err) { spamBtn.textContent = oldText; spamBtn.disabled = false; approveBtn.disabled = false; showError(err); }
     }
-
     /* ==================== ШТРАФЫ ГИБДД ==================== */
 
     async function loadFines() {
@@ -1996,7 +2158,239 @@
       catch (err) { showError(err); btn.textContent = old; btn.disabled = false; }
     }
 
-    /* ==================== ОСАГО / ТО / МАСЛО + ИСТОРИЯ ПРОБЕГОВ ==================== */
+    /* ==================== ОСАГО (СЧЁТ + КАЛЬКУЛЯТОР + ВПИСАННЫЕ + СВОДКА МЕНЕДЖЕРУ) ==================== */
+
+    function lookupOsagoKvs(age, expYears) {
+      const a = Number(age) >= 16 ? Number(age) : 30;
+      const ex = Math.max(0, Number(expYears) || 0);
+      let col = 0;
+      if (ex === 0) col = 0;
+      else if (ex === 1) col = 1;
+      else if (ex === 2) col = 2;
+      else if (ex <= 4) col = 3;
+      else if (ex <= 6) col = 4;
+      else if (ex <= 9) col = 5;
+      else if (ex <= 14) col = 6;
+      else col = 7;
+      for (const row of OSAGO_KVS_TABLE) {
+        if (a <= row.maxAge) return row.vals[col];
+      }
+      return 1.0;
+    }
+
+    function computeOsagoCalcValues() {
+      const tb = Number(cleanNumStr(document.getElementById('oc_tb').value)) || 12000;
+      const kt = Number(cleanNumStr(document.getElementById('oc_kt').value)) || 1.56;
+      const km = Number(document.getElementById('oc_km').value) || 1.1;
+      const mode = document.getElementById('oc_mode').value;
+      const isMulti = mode === 'multidrive';
+      const ko = isMulti ? 2.32 : 1.0;
+      const kbm = Number(document.getElementById('oc_kbm').value) || 1.17;
+      const age = Number(cleanNumStr(document.getElementById('oc_age').value)) || 32;
+      const exp = Math.max(0, Number(cleanNumStr(document.getElementById('oc_exp').value)) || 0);
+      const kvs = isMulti ? 1.0 : lookupOsagoKvs(age, exp);
+
+      const annual = Math.round(tb * kt * kbm * kvs * ko * km);
+      const pay6m = Math.round(annual * 0.70);
+      const payPlus3a = Math.round(annual * 0.95) - pay6m;
+      const payPlus3b = annual - pay6m - payPlus3a;
+      const pay3m = Math.round(annual * 0.50);
+
+      return { tb, kt, km, mode, isMulti, ko, kbm, age, exp, kvs, annual, pay6m, payPlus3a, payPlus3b, pay3m };
+    }
+
+    function recalcOsagoUi() {
+      const resBox = document.getElementById('oc_result');
+      if (!resBox) return;
+      const v = computeOsagoCalcValues();
+      document.getElementById('oc_age_wrap').classList.toggle('hidden', v.isMulti);
+      document.getElementById('oc_exp_wrap').classList.toggle('hidden', v.isMulti);
+
+      resBox.innerHTML = `
+        <div><strong>Годовой полис (12 мес.): ${fmtMoney(v.annual)} ₽</strong></div>
+        <div class="calc-grid">
+          <div class="calc-step"><div class="calc-step-lbl">6 мес. (70%)</div><div class="calc-step-val">${fmtMoney(v.pay6m)} ₽</div></div>
+          <div class="calc-step"><div class="calc-step-lbl">+3 мес. (25%)</div><div class="calc-step-val">${fmtMoney(v.payPlus3a)} ₽</div></div>
+          <div class="calc-step"><div class="calc-step-lbl">+3 мес. (5%)</div><div class="calc-step-val">${fmtMoney(v.payPlus3b)} ₽</div></div>
+        </div>
+        <div style="font-size:11.5px;color:var(--hint);">
+          Формула: ТБ ${fmtMoney(v.tb)} × КТ ${v.kt} × КБМ ${v.kbm} × КВС ${v.kvs} × КО ${v.ko} × КМ ${v.km} • 3 мес. (50%): <strong>${fmtMoney(v.pay3m)} ₽</strong>
+        </div>`;
+    }
+
+    function toggleOsagoCalc() {
+      const panel = document.getElementById('osagoCalcPanel');
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      if (opening) {
+        if (osagoSummaryData && osagoSummaryData.defaultTb) {
+          document.getElementById('oc_tb').value = String(osagoSummaryData.defaultTb);
+        }
+        recalcOsagoUi();
+      }
+    }
+
+    function onCalcCarChange() {
+      const plate = document.getElementById('oc_car').value;
+      const car = allCars.find(c => c.plate === plate);
+      if (car) {
+        const expM = String(car.driverExpYear || '').match(/\b(19\d{2}|20\d{2})\b/);
+        if (expM) {
+          const expY = Math.max(0, new Date().getFullYear() - Number(expM[1]));
+          document.getElementById('oc_exp').value = String(expY);
+        }
+        const stat = osagoSummaryData && osagoSummaryData.byCar ? osagoSummaryData.byCar[normPlateKey(car.plate)] : null;
+        if (stat && stat.lastRecord && stat.lastRecord.kbm) {
+          const kbmSel = document.getElementById('oc_kbm');
+          const normK = Number(String(stat.lastRecord.kbm).replace(',', '.')).toFixed(2);
+          for (const opt of kbmSel.options) {
+            if (Number(opt.value).toFixed(2) === normK) { kbmSel.value = opt.value; break; }
+          }
+        }
+      }
+      recalcOsagoUi();
+    }
+
+    async function saveCalcDefaultTb(btn) {
+      const tb = cleanNumStr(document.getElementById('oc_tb').value);
+      if (!tb) return notifyUser('Введите базовый тариф ТБ.');
+      const old = btn.textContent; btn.textContent = '...'; btn.disabled = true;
+      try {
+        await callApi('saveOsagoDefaultTb', { tb }, 15000);
+        if (osagoSummaryData) osagoSummaryData.defaultTb = Number(tb);
+        notifyUser(`✅ Базовый тариф ТБ ${fmtMoney(tb)} ₽ сохранён по умолчанию.`);
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function copyOsagoCalcResult(btn) {
+      const v = computeOsagoCalcValues();
+      const plate = document.getElementById('oc_car').value;
+      const text = [
+        `Расчёт ОСАГО такси${plate ? ' (' + plate + ')' : ''}:`,
+        `• Режим: ${v.isMulti ? 'Мультидрайв (КО 2.32)' : `Ограниченный (возраст ${v.age}, стаж ${v.exp} л., КВС ${v.kvs})`}`,
+        `• ТБ: ${fmtMoney(v.tb)} ₽ | КТ: ${v.kt} | КБМ: ${v.kbm} | КМ: ${v.km}`,
+        `• Годовой (12 мес.): ${fmtMoney(v.annual)} ₽`,
+        `• 6 мес. (70%): ${fmtMoney(v.pay6m)} ₽`,
+        `• +3 мес. (25%): ${fmtMoney(v.payPlus3a)} ₽`,
+        `• +3 мес. (5%): ${fmtMoney(v.payPlus3b)} ₽`
+      ].join('\n');
+      if (await copyToClipboard(text)) {
+        const old = btn.textContent; btn.textContent = '✅ Скопировано!';
+        setTimeout(() => { btn.textContent = old; }, 1600);
+      } else notifyUser(text);
+    }
+
+    async function loadOsagoSummary() {
+      if (!hasPerm('osago_to_edit') && !hasPerm('finance')) {
+        document.getElementById('osagoSummaryBox').innerHTML = '';
+        return;
+      }
+      initFinanceSelectors();
+      const box = document.getElementById('osagoSummaryBox');
+      if (!osagoSummaryData) box.innerHTML = '<div class="msg">Считаем затраты на ОСАГО и план оплат...</div>';
+      try {
+        const year = document.getElementById('osagoYearSelect').value;
+        osagoSummaryData = await callApi('osagoSummary', { year }, 20000);
+        if (osagoSummaryData && osagoSummaryData.defaultTb) {
+          document.getElementById('oc_tb').value = String(osagoSummaryData.defaultTb);
+        }
+        renderOsagoSummary();
+        renderOsago();
+      } catch (err) {
+        box.innerHTML = `<div class="msg error">Ошибка счёта ОСАГО: ${escapeHtml(err.message || err)}</div>`;
+      }
+    }
+
+    function renderOsagoSummary() {
+      const box = document.getElementById('osagoSummaryBox');
+      if (!box || !osagoSummaryData) return;
+      const t = osagoSummaryData.totals || {};
+      const upcoming = osagoSummaryData.upcoming30 || [];
+      const records = osagoSummaryData.records || [];
+      const canEdit = hasPerm('osago_to_edit');
+
+      const upcomingHtml = upcoming.length
+        ? `<div class="card">
+            <div class="card-top">
+              <span style="font-weight:700;font-size:13.5px;">⏳ Продления ОСАГО (≤ 30 дней: ${upcoming.length})</span>
+              <span class="status-pill st-booked">${fmtMoney(t.forecast30Days)} ₽</span>
+            </div>
+            ${upcoming.map(u => {
+              const icon = u.daysLeft < 0 ? '⛔' : (u.daysLeft <= 3 ? '🔴' : (u.daysLeft <= 14 ? '🟡' : '🟢'));
+              const dTxt = u.daysLeft < 0 ? `просроч. ${Math.abs(u.daysLeft)} дн.` : (u.daysLeft === 0 ? 'сегодня' : `${u.daysLeft} дн.`);
+              return `<div class="fin-row">
+                <div class="fin-row-left">
+                  <strong>${icon} ${escapeHtml(u.plate)}</strong> ${u.model ? `• ${escapeHtml(u.model)}` : ''}
+                  <div class="fin-row-sub">до ${escapeHtml(u.expiryRu)} (${dTxt})${u.expectedLabel ? ` • ${escapeHtml(u.expectedLabel)}` : ''}</div>
+                </div>
+                <div class="fin-row-right">${u.expectedAmount > 0 ? `${fmtMoney(u.expectedAmount)} ₽` : '<span style="color:var(--hint);font-weight:500;">—</span>'}</div>
+              </div>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      const logHtml = records.length
+        ? `<div class="card">
+            <div class="card-top" style="margin-bottom:0;cursor:pointer;" onclick="document.getElementById('osagoLogWrap').classList.toggle('hidden')">
+              <span style="font-weight:700;font-size:13.5px;">📒 Журнал оплат ОСАГО (${records.length})</span>
+              <span style="font-size:12px;color:var(--btn);font-weight:600;">Показать / скрыть ▾</span>
+            </div>
+            <div id="osagoLogWrap" class="hidden" style="margin-top:8px;">
+              ${records.slice(0, 20).map(r => `
+                <div class="fin-row">
+                  <div class="fin-row-left">
+                    <strong>${escapeHtml(r.plate)}</strong> • ${escapeHtml(r.opType)}
+                    <div class="fin-row-sub">${escapeHtml(r.payDateRu)} • ${escapeHtml(r.insurer || '—')}${r.policyNo ? ` • ${escapeHtml(r.policyNo)}` : ''}${r.kbm ? ` • КБМ ${escapeHtml(r.kbm)}` : ''}${r.paidUntilRu ? ` • до ${escapeHtml(r.paidUntilRu)}` : ''}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="${r.amount < 0 ? 'amt-ok' : 'amt-bad'}" style="white-space:nowrap;">${r.amount < 0 ? '+' : '−'}${fmtMoney(Math.abs(r.amount))} ₽</span>
+                    ${canEdit ? `<button class="btn-mini js-osg-del" data-id="${escapeHtml(r.id)}" title="Удалить запись">🗑</button>` : ''}
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>`
+        : '';
+
+      box.innerHTML = `
+        <div class="fin-grid">
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">🛡️ ОСАГО (${escapeHtml(osagoSummaryData.yearLabel)})</div>
+            <div class="fin-kpi-val amt-bad">${fmtMoney(t.spentYear)} ₽</div>
+            <div class="fin-kpi-sub">В этом мес.: ${fmtMoney(t.spentMonth)} ₽</div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">💰 Собрано с водителей</div>
+            <div class="fin-kpi-val amt-ok">${fmtMoney(t.collectedDriversYear)} ₽</div>
+            <div class="fin-kpi-sub">Категория «ОСАГО»</div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">📊 Чистые затраты парка</div>
+            <div class="fin-kpi-val">${fmtMoney(t.netCostYear)} ₽</div>
+            <div class="fin-kpi-sub">ОСАГО − Водители</div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">⏳ План на 30 дней</div>
+            <div class="fin-kpi-val" style="color:#d97706;">${fmtMoney(t.forecast30Days)} ₽</div>
+            <div class="fin-kpi-sub">${t.forecast30Count || 0} авто${t.forecast30UnknownCount ? ` (${t.forecast30UnknownCount} без цены)` : ''}</div>
+          </div>
+        </div>
+        ${upcomingHtml}
+        ${logHtml}`;
+
+      box.querySelectorAll('.js-osg-del').forEach(btn => {
+        btn.addEventListener('click', () => deleteOsagoRecordNow(btn.dataset.id, btn));
+      });
+    }
+
+    async function deleteOsagoRecordNow(recId, btn) {
+      if (!(await askConfirm('Удалить эту запись из «Журнала ОСАГО»?'))) return;
+      btn.disabled = true;
+      try {
+        await callApi('deleteOsagoRecord', { recId }, 15000);
+        await loadOsagoSummary();
+      } catch (err) { btn.disabled = false; showError(err); }
+    }
 
     function buildFilteredDocsList(expiryField, activeFilter) {
       const enriched = allCars.map((c, idx) => ({ car: c, order: idx + 1, info: parseExpiryInfo(c[expiryField]) }));
@@ -2007,49 +2401,331 @@
       return activeFilter === 'all' ? enriched : enriched.filter(item => item.info.state === activeFilter);
     }
 
-    function buildOsagoManagerSummary(car, info, polId, expId) {
-      const polInput = polId ? document.getElementById(polId) : null, expInput = expId ? document.getElementById(expId) : null;
+    function sameDriverSurname(nameA, nameB) {
+      const a = String(nameA || '').trim().toLowerCase().replace(/ё/g, 'е').split(/\s+/)[0] || '';
+      const b = String(nameB || '').trim().toLowerCase().replace(/ё/g, 'е').split(/\s+/)[0] || '';
+      return a.length >= 3 && a === b;
+    }
+
+    function getCarInsuredInfo(car) {
+      const map = (osagoSummaryData && osagoSummaryData.insuredByCar) ? osagoSummaryData.insuredByCar : {};
+      const entry = map[normPlateKey(car.plate)];
+      if (entry) return entry;
+      const byCar = (osagoSummaryData && osagoSummaryData.byCar) ? osagoSummaryData.byCar : {};
+      const stat = byCar[normPlateKey(car.plate)];
+      if (stat && stat.lastRecord) {
+        if (/мульти|без\s+огранич/i.test(stat.lastRecord.mode || '')) {
+          return { mode: 'Мультидрайв', drivers: [], source: 'log' };
+        }
+        if (stat.lastRecord.driverName) {
+          const parsed = stat.lastRecord.driverName.split(';').map(s => s.trim()).filter(Boolean).map(s => {
+            const m = s.match(/^(.+?)\s*\((?:ВУ\s*)?([^)]+)\)\s*$/i);
+            return m ? { name: m[1].trim(), vu: m[2].trim() } : { name: s, vu: '' };
+          });
+          return { mode: 'Ограниченный', drivers: parsed, source: 'log' };
+        }
+      }
+      return { mode: '', drivers: [], source: '' };
+    }
+
+    function buildOsagoManagerSummary(car, info, polId, expId, card) {
+      const polInput = polId ? document.getElementById(polId) : null;
+      const expInput = expId ? document.getElementById(expId) : null;
       const policyVal = (polInput && polInput.value.trim()) ? polInput.value.trim() : (car.osagoPolicy || 'не указан');
       let expiryRu = info && info.ru ? info.ru : '';
-      if (expInput && expInput.value.trim()) { const parsed = parseExpiryInfo(expInput.value.trim()); if (parsed.ru) expiryRu = parsed.ru; }
+      if (expInput && expInput.value.trim()) {
+        const parsed = parseExpiryInfo(expInput.value.trim());
+        if (parsed.ru) expiryRu = parsed.ru;
+      }
       const stsFull = (car.sts || '—') + (car.stsDate ? (' от ' + car.stsDate + ' г.') : '');
-      const lines = ['Расчёт / продление ОСАГО ТАКСИ:', `Авто: ${car.model || '—'}${car.year ? ' (' + car.year + ' г.)' : ''}, госномер ${car.plate || '—'}`, `Кузов/VIN: ${car.frame || '—'}`, `СТС: ${stsFull}`, `Текущий полис: ${policyVal}${expiryRu ? ' (до ' + expiryRu + ')' : ''}`, 'Собственник: Айдаров Ислам Мамурджанович (г. Красноярск)'];
-      if (car.driverName) { lines.push(`Водитель: ${car.driverName}`); lines.push(`ВУ: ${cleanVuForSummary(car.driverVu)}`); lines.push(`Стаж: ${formatDriverExpText(car.driverExpYear)}`); }
-      else lines.push('Водитель: не назначен');
+
+      const insured = getCarInsuredInfo(car);
+      const isMulti = /мульти|без\s+огранич/i.test(insured.mode || '');
+      const toRemove = [];
+      const toKeep = [];
+      if (card && !isMulti && insured.drivers.length) {
+        const rmChecks = card.querySelectorAll('.js-ins-rm');
+        insured.drivers.forEach((drv, i) => {
+          const chk = rmChecks[i];
+          const label = drv.name + (drv.vu ? ` (ВУ ${drv.vu})` : '');
+          if (chk && chk.checked) toRemove.push(label);
+          else toKeep.push(label);
+        });
+      }
+
+      const addCurChk = card ? card.querySelector('.js-ins-add-cur') : null;
+      const includeNewCurrent = !!(addCurChk && addCurChk.checked && car.driverName);
+
+      const header = (toRemove.length || includeNewCurrent)
+        ? 'Внесение изменений / продление ОСАГО ТАКСИ:'
+        : 'Расчёт / продление ОСАГО ТАКСИ:';
+
+      const lines = [
+        header,
+        `Авто: ${car.model || '—'}${car.year ? ' (' + car.year + ' г.)' : ''}, госномер ${car.plate || '—'}`,
+        `Кузов/VIN: ${car.frame || '—'}`,
+        `СТС: ${stsFull}`,
+        `Текущий полис: ${policyVal}${expiryRu ? ' (до ' + expiryRu + ')' : ''}`,
+        'Собственник: Айдаров Ислам Мамурджанович (г. Красноярск)'
+      ];
+
+      if (isMulti) {
+        lines.push('Режим полиса: Без ограничений (Мультидрайв)');
+      } else if (toRemove.length) {
+        lines.push('');
+        lines.push('❌ УБРАТЬ из полиса:');
+        toRemove.forEach(x => lines.push(`• ${x}`));
+        if (toKeep.length) {
+          lines.push('✅ ОСТАВИТЬ в полисе:');
+          toKeep.forEach(x => lines.push(`• ${x}`));
+        }
+      } else if (toKeep.length) {
+        lines.push('');
+        lines.push('👥 Сейчас вписаны в полис:');
+        toKeep.forEach(x => lines.push(`• ${x}`));
+      }
+
+      if (includeNewCurrent) {
+        lines.push('');
+        lines.push('➕ ВПИСАТЬ нового водителя:');
+        lines.push(`• ${car.driverName}`);
+        if (car.driverBirthDate) lines.push(`  ДР: ${car.driverBirthDate}`);
+        lines.push(`  ВУ: ${cleanVuForSummary(car.driverVu)}`);
+        lines.push(`  Стаж: ${formatDriverExpText(car.driverExpYear)}`);
+      } else if (!toKeep.length && !toRemove.length) {
+        if (car.driverName) {
+          lines.push(`Водитель: ${car.driverName}`);
+          if (car.driverBirthDate) lines.push(`ДР: ${car.driverBirthDate}`);
+          lines.push(`ВУ: ${cleanVuForSummary(car.driverVu)}`);
+          lines.push(`Стаж: ${formatDriverExpText(car.driverExpYear)}`);
+        } else {
+          lines.push('Водитель: не назначен');
+        }
+      }
+
       return lines.join('\n');
     }
 
     async function copyOsagoSummary(car, info, polId, expId, btn, card) {
-      const text = buildOsagoManagerSummary(car, info, polId, expId);
-      if (await copyToClipboard(text)) { const old = btn.textContent; btn.textContent = '✅ Скопировано!'; btn.disabled = true; setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1800); }
-      else { let box = card.querySelector('.summary-fallback'); if (!box) { box = document.createElement('textarea'); box.className = 'summary-fallback'; box.readOnly = true; card.appendChild(box); } box.value = text; box.focus(); box.select(); }
+      const text = buildOsagoManagerSummary(car, info, polId, expId, card);
+      if (await copyToClipboard(text)) {
+        const old = btn.textContent; btn.textContent = '✅ Скопировано!'; btn.disabled = true;
+        setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1800);
+      } else {
+        let box = card.querySelector('.summary-fallback');
+        if (!box) { box = document.createElement('textarea'); box.className = 'summary-fallback'; box.readOnly = true; card.appendChild(box); }
+        box.value = text; box.focus(); box.select();
+      }
+    }
+
+    async function saveInsuredDriversEdit(car, ie, btn) {
+      const mode = document.getElementById(ie + 'mode').value;
+      const driversText = document.getElementById(ie + 'txt').value.trim();
+      const old = btn.textContent; btn.textContent = 'Сохранение...'; btn.disabled = true;
+      try {
+        await callApi('setOsagoInsuredDrivers', {
+          plate: car.plate,
+          policyNo: car.osagoPolicy || '',
+          mode,
+          driversText
+        }, 20000);
+        notifyUser(`✅ Список вписанных в полис по ${car.plate} сохранён!`);
+        await loadOsagoSummary();
+      } catch (err) {
+        showError(err);
+      } finally {
+        btn.textContent = old; btn.disabled = false;
+      }
     }
 
     function renderOsago() {
       const list = document.getElementById('osagoList'); list.innerHTML = '';
       if (!hasPerm('osago_to_view')) return;
       const canEdit = hasPerm('osago_to_edit');
+      const canSeeFin = canEdit || hasPerm('finance');
       const filtered = buildFilteredDocsList('osagoExpiry', currentOsagoFilter);
       if (!filtered.length) { list.innerHTML = '<div class="msg">Нет страховок по выбранному фильтру</div>'; return; }
 
+      const todayIso = todayIsoLocal();
+      const byCarMap = (osagoSummaryData && osagoSummaryData.byCar) ? osagoSummaryData.byCar : {};
+
       filtered.forEach((item, idx) => {
         const c = item.car, info = item.info, card = document.createElement('div'); card.className = 'card';
-        const polId = 'osago_pol_' + idx, expId = 'osago_exp_' + idx;
+        const polId = 'osago_pol_' + idx, expId = 'osago_exp_' + idx, op = 'osg_pay_' + idx + '_', ie = 'osg_ins_' + idx + '_';
         const stsText = (c.sts || 'Не указан') + (c.stsDate ? (' от ' + c.stsDate) : '');
         const driverLine = c.driverName
-          ? `<br>Водитель: <strong>${escapeHtml(c.driverName)}</strong>${c.driverExpYear ? ' (стаж ' + escapeHtml(formatDriverExpText(c.driverExpYear)) + ')' : ''}`
+          ? `<br>Сейчас на авто: <strong>${escapeHtml(c.driverName)}</strong>${c.driverBirthDate ? ' (ДР ' + escapeHtml(c.driverBirthDate) + ')' : ''}${c.driverExpYear ? ' • стаж ' + escapeHtml(formatDriverExpText(c.driverExpYear)) : ''}`
+          : '<br>Сейчас на авто: <em>нет активного водителя</em>';
+
+        const insured = getCarInsuredInfo(c);
+        const isMulti = /мульти|без\s+огранич/i.test(insured.mode || '');
+        const curAlreadyIn = !!(c.driverName && insured.drivers.some(d => sameDriverSurname(d.name, c.driverName)));
+        const editDriversText = insured.drivers.map(d => d.vu ? `${d.name} | ${d.vu}` : d.name).join('\n');
+
+        let insuredBodyHtml = '';
+        if (isMulti) {
+          insuredBodyHtml = '<div style="color:#16a34a;font-weight:600;">🔓 Без ограничений (Мультидрайв)</div>';
+        } else if (insured.drivers.length) {
+          insuredBodyHtml = insured.drivers.map((d, dIdx) => {
+            const isCurrent = c.driverName && sameDriverSurname(d.name, c.driverName);
+            const oldTag = !isCurrent ? '<span class="insured-tag-old">не на авто</span>' : '';
+            return `<div class="insured-row">
+              <div style="flex:1;min-width:0;">
+                <strong>${dIdx + 1}. ${escapeHtml(d.name)}</strong>${oldTag}
+                ${d.vu ? `<div style="font-size:11px;color:var(--hint);">ВУ: ${escapeHtml(d.vu)}</div>` : ''}
+              </div>
+              ${canEdit ? `<label class="insured-rm-lbl"><input type="checkbox" class="js-ins-rm"><span>Убрать</span></label>` : ''}
+            </div>`;
+          }).join('');
+          if (canEdit && c.driverName && !curAlreadyIn) {
+            insuredBodyHtml += `<label class="insured-add-lbl"><input type="checkbox" class="js-ins-add-cur" checked><span>➕ Добавить в сводку: вписать ${escapeHtml(c.driverName.split(' ')[0])}</span></label>`;
+          }
+        } else {
+          insuredBodyHtml = '<div style="color:var(--hint);">Не загружены — нажмите «🔄 Gmail» наверху или «✏️ Ред.»</div>';
+        }
+
+        const insuredBoxHtml = `
+          <div class="insured-box">
+            <div class="insured-head">
+              <span>👥 Вписаны в полис (${isMulti ? '∞' : insured.drivers.length})</span>
+              ${canEdit ? `<button type="button" class="btn-mini js-ins-edit-toggle">✏️ Ред.</button>` : ''}
+            </div>
+            ${insuredBodyHtml}
+            ${canEdit ? `
+              <div class="expand-panel hidden js-ins-edit-panel">
+                <div class="doc-edit" style="margin-top:4px;">
+                  <div class="field-group full">
+                    <label class="field-lbl" for="${ie}mode">Режим полиса</label>
+                    <select id="${ie}mode">
+                      <option value="Ограниченный" ${!isMulti ? 'selected' : ''}>Ограниченный (список ниже)</option>
+                      <option value="Мультидрайв" ${isMulti ? 'selected' : ''}>Мультидрайв (без ограничений)</option>
+                    </select>
+                  </div>
+                  <div class="field-group full">
+                    <label class="field-lbl" for="${ie}txt">Вписанные водители (по 1 на строку: ФИО | ВУ)</label>
+                    <textarea id="${ie}txt" class="msg-textarea" style="min-height:68px;" placeholder="Иванов Иван Иванович | 2410 123456">${escapeHtml(editDriversText)}</textarea>
+                  </div>
+                  <button type="button" class="btn-save btn-full js-ins-edit-save">💾 Сохранить список вписанных</button>
+                </div>
+              </div>` : ''}
+          </div>`;
+
+        const stat = byCarMap[normPlateKey(c.plate)] || null;
+        const finStripHtml = (canSeeFin && stat && (stat.recordsCount > 0 || stat.collectedYear > 0))
+          ? `<div class="osago-car-fin">
+              💳 Потрачено: <strong>${fmtMoney(stat.spentYear)} ₽</strong> • Возмещено: <strong class="amt-ok">${fmtMoney(stat.collectedYear)} ₽</strong>
+              ${stat.nextAmount > 0 ? `<br>⏳ След. платёж: <strong>${fmtMoney(stat.nextAmount)} ₽</strong>${stat.nextLabel ? ` (${escapeHtml(stat.nextLabel)})` : ''}` : ''}
+              ${stat.lastRecord ? `<br>🧾 Последний: ${escapeHtml(stat.lastRecord.payDateRu)} • ${escapeHtml(stat.lastRecord.insurer || '—')}${stat.lastRecord.kbm ? ` • КБМ ${escapeHtml(stat.lastRecord.kbm)}` : ''}` : ''}
+            </div>`
           : '';
+
+        const defInsurer = (stat && stat.lastRecord && stat.lastRecord.insurer) ? stat.lastRecord.insurer : 'Согласие';
+        const defKbm = (stat && stat.lastRecord && stat.lastRecord.kbm) ? stat.lastRecord.kbm : '';
+        const defAmt = (stat && stat.nextAmount > 0) ? String(stat.nextAmount) : '';
+        const defUntilIso = info.iso && info.daysLeft > 0 ? addMonthsIso(info.iso, 3) : addMonthsIso(todayIso, 6);
+
         const editHtml = canEdit
-          ? `<div class="doc-edit"><input type="text" id="${polId}" class="field-input" value="${escapeHtml(c.osagoPolicy || '')}" placeholder="Номер полиса"><input type="date" id="${expId}" class="field-input" value="${escapeHtml(info.iso)}"><button class="btn-save js-osago-save">Сохранить ОСАГО</button><button class="btn-copy js-osago-copy">📋 Сводка менеджеру</button></div>`
+          ? `<div class="doc-edit">
+              <input type="text" id="${polId}" class="field-input" value="${escapeHtml(c.osagoPolicy || '')}" placeholder="Номер полиса">
+              <input type="date" id="${expId}" class="field-input" value="${escapeHtml(info.iso)}">
+              <button class="btn-save js-osago-save">Сохранить дату</button>
+              <button class="btn-copy js-osago-copy">📋 Сводка менеджеру</button>
+              <button class="btn-oil-done btn-full js-osago-pay-toggle">💳 Записать оплату / продление ОСАГО</button>
+            </div>
+            <div class="expand-panel hidden js-osago-pay-panel">
+              <div class="pay-subhead" style="margin-top:0;">💳 Оплата ОСАГО (${escapeHtml(c.plate)})</div>
+              <div class="doc-edit">
+                <div class="field-group full">
+                  <label class="field-lbl" for="${op}type">Операция</label>
+                  <select id="${op}type">
+                    <option value="Новый полис (6 мес. / 70%)">Новый полис (6 мес. / 70%)</option>
+                    <option value="Продление +3 мес. (25%)">Продление +3 мес. (25%)</option>
+                    <option value="Продление +3 мес. (5%)">Продление +3 мес. (5%)</option>
+                    <option value="Годовой полис (12 мес.)">Годовой полис (12 мес.)</option>
+                    <option value="Вписание водителя / доплата">Вписание водителя / доплата</option>
+                    <option value="Возврат премии (расторжение)">Возврат премии (расторжение)</option>
+                  </select>
+                </div>
+                <div class="field-group"><label class="field-lbl" for="${op}amt">Сумма оплаты (₽) *</label><input type="text" inputmode="numeric" id="${op}amt" class="field-input" value="${escapeHtml(defAmt)}" placeholder="14500"></div>
+                <div class="field-group"><label class="field-lbl" for="${op}next">След. платёж (₽)</label><input type="text" inputmode="numeric" id="${op}next" class="field-input" placeholder="Авто 6-3-3"></div>
+                <div class="field-group"><label class="field-lbl" for="${op}pdate">Дата оплаты</label><input type="date" id="${op}pdate" class="field-input" value="${todayIso}"></div>
+                <div class="field-group"><label class="field-lbl" for="${op}until">Оплачено до</label><input type="date" id="${op}until" class="field-input" value="${escapeHtml(defUntilIso)}"></div>
+                <div class="field-group"><label class="field-lbl" for="${op}pol">Номер полиса</label><input type="text" id="${op}pol" class="field-input" value="${escapeHtml(c.osagoPolicy || '')}" placeholder="XXX 0000000000"></div>
+                <div class="field-group"><label class="field-lbl" for="${op}ins">Страховая (СК)</label><input type="text" id="${op}ins" class="field-input" value="${escapeHtml(defInsurer)}" placeholder="Согласие"></div>
+                <div class="field-group">
+                  <label class="field-lbl" for="${op}mode">Режим</label>
+                  <select id="${op}mode"><option value="Ограниченный">Ограниченный</option><option value="Мультидрайв">Мультидрайв</option></select>
+                </div>
+                <div class="field-group"><label class="field-lbl" for="${op}kbm">КБМ</label><input type="text" inputmode="decimal" id="${op}kbm" class="field-input" value="${escapeHtml(defKbm)}" placeholder="0.46 – 3.92"></div>
+                <div class="field-group full"><label class="field-lbl" for="${op}drv">Водитель</label><input type="text" id="${op}drv" class="field-input" value="${escapeHtml(c.driverName || '')}" placeholder="ФИО водителя"></div>
+                <div class="field-group full"><label class="field-lbl" for="${op}note">Примечание</label><input type="text" id="${op}note" class="field-input" placeholder="Необязательно"></div>
+                <label class="check-row" for="${op}expchk"><input type="checkbox" id="${op}expchk" checked><span>Записать в «Расходы» (прибыльность авто)</span></label>
+                <label class="check-row" for="${op}fltchk"><input type="checkbox" id="${op}fltchk" checked><span>Обновить номер полиса и дату в карточке авто</span></label>
+                <button class="btn-oil-done btn-full js-osago-pay-save">💾 Сохранить оплату ОСАГО</button>
+              </div>
+            </div>`
           : '';
-        card.innerHTML = `<div class="card-top"><span class="plate"><span class="order-num">${item.order}.</span>${escapeHtml(c.plate)}</span><span class="status-pill ${info.pillClass}">${escapeHtml(info.label)}</span></div><div class="model">${escapeHtml(c.model || '')}${c.code ? ' • ' + escapeHtml(c.code) : ''} (${escapeHtml(c.status || '—')})</div><div class="meta">СТС: <strong>${escapeHtml(stsText)}</strong> • Кузов: <strong>${escapeHtml(c.frame || '—')}</strong><br>Полис: <strong>${escapeHtml(c.osagoPolicy || 'Не указан')}</strong><br>Действует до: <strong>${escapeHtml(info.ru || 'Не указан')}</strong>${driverLine}</div>${editHtml}`;
+
+        card.innerHTML = `<div class="card-top"><span class="plate"><span class="order-num">${item.order}.</span>${escapeHtml(c.plate)}</span><span class="status-pill ${info.pillClass}">${escapeHtml(info.label)}</span></div><div class="model">${escapeHtml(c.model || '')}${c.code ? ' • ' + escapeHtml(c.code) : ''} (${escapeHtml(c.status || '—')})</div><div class="meta">СТС: <strong>${escapeHtml(stsText)}</strong> • Кузов: <strong>${escapeHtml(c.frame || '—')}</strong><br>Полис: <strong>${escapeHtml(c.osagoPolicy || 'Не указан')}</strong><br>Действует до: <strong>${escapeHtml(info.ru || 'Не указан')}</strong>${driverLine}</div>${insuredBoxHtml}${finStripHtml}${editHtml}`;
         list.appendChild(card);
+
         if (canEdit) {
           card.querySelector('.js-osago-save').addEventListener('click', (e) => saveOsago(c.plate, polId, expId, e.target));
           card.querySelector('.js-osago-copy').addEventListener('click', (e) => copyOsagoSummary(c, info, polId, expId, e.target, card));
+          const insPanel = card.querySelector('.js-ins-edit-panel');
+          card.querySelector('.js-ins-edit-toggle').addEventListener('click', () => insPanel.classList.toggle('hidden'));
+          card.querySelector('.js-ins-edit-save').addEventListener('click', (e) => saveInsuredDriversEdit(c, ie, e.target));
+
+          const payPanel = card.querySelector('.js-osago-pay-panel');
+          card.querySelector('.js-osago-pay-toggle').addEventListener('click', () => payPanel.classList.toggle('hidden'));
+          const typeSel = card.querySelector('#' + op + 'type');
+          const untilInp = card.querySelector('#' + op + 'until');
+          typeSel.addEventListener('change', () => {
+            const v = typeSel.value.toLowerCase();
+            const baseIso = (info.iso && info.daysLeft >= -7) ? info.iso : todayIso;
+            if (v.includes('6 мес')) untilInp.value = addMonthsIso(todayIso, 6);
+            else if (v.includes('+3 мес')) untilInp.value = addMonthsIso(baseIso, 3);
+            else if (v.includes('12 мес')) untilInp.value = addMonthsIso(todayIso, 12);
+          });
+          card.querySelector('.js-osago-pay-save').addEventListener('click', (e) => saveOsagoRecord(c, op, e.target));
         }
       });
     }
+
+    async function saveOsagoRecord(car, op, btn) {
+      const opType = document.getElementById(op + 'type').value;
+      const amount = cleanNumStr(document.getElementById(op + 'amt').value);
+      if (!amount || Number(amount) <= 0) return notifyUser('Укажите сумму оплаты ОСАГО в рублях.');
+
+      const payload = {
+        plate: car.plate,
+        opType,
+        amount,
+        nextAmount: cleanNumStr(document.getElementById(op + 'next').value),
+        payDate: document.getElementById(op + 'pdate').value.trim(),
+        paidUntil: document.getElementById(op + 'until').value.trim(),
+        policyNo: document.getElementById(op + 'pol').value.trim(),
+        insurer: document.getElementById(op + 'ins').value.trim(),
+        mode: document.getElementById(op + 'mode').value,
+        kbm: cleanNumStr(document.getElementById(op + 'kbm').value),
+        driverName: document.getElementById(op + 'drv').value.trim(),
+        note: document.getElementById(op + 'note').value.trim(),
+        recordExpense: document.getElementById(op + 'expchk').checked ? 'true' : 'false',
+        updateFleet: document.getElementById(op + 'fltchk').checked ? 'true' : 'false'
+      };
+
+      const old = btn.textContent; btn.textContent = 'Сохраняем...'; btn.disabled = true;
+      try {
+        const res = await callApi('addOsagoRecord', payload, 25000);
+        notifyUser(`✅ ОСАГО ${fmtMoney(Math.abs(res.amount))} ₽ по ${car.plate} записано!${res.expAdded ? '\n🔧 Продублировано в «Расходы».' : ''}`);
+        await loadInitial();
+      } catch (err) {
+        btn.textContent = old; btn.disabled = false;
+        showError(err);
+      }
+    }
+
+    /* ==================== ТО И ЗАМЕНА МАСЛА ==================== */
 
     function renderTo() {
       const list = document.getElementById('toList'); list.innerHTML = '';
@@ -2176,7 +2852,7 @@
       if (tab === 'moderation') loadPendingReviews();
       if (tab === 'fines') loadFines();
       if (tab === 'blacklist') loadBlacklist();
-      if (tab === 'osago') renderOsago();
+      if (tab === 'osago') { renderOsago(); loadOsagoSummary(); }
       if (tab === 'to') renderTo();
       if (tab === 'oil') renderOil();
       if (tab === 'access') loadAccessUsers();
@@ -2192,13 +2868,8 @@
     }
 
     function findCarByPlate(plate) {
-      const target = String(plate || '').trim().toUpperCase();
-      return allCars.find(c => String(c.plate || '').trim().toUpperCase() === target) || null;
-    }
-
-    function findCarRateByPlate(plate) {
-      const found = findCarByPlate(plate);
-      return found && found.dailyRateRaw ? Number(found.dailyRateRaw) : 1500;
+      const target = normPlateKey(plate);
+      return allCars.find(c => normPlateKey(c.plate) === target) || null;
     }
 
     function buildDriverTemplate(type, d, rate) {
