@@ -116,6 +116,11 @@
       font-size: 13px; line-height: 1.4; font-weight: 600;
     }
 
+    .locked-card { text-align: center; padding: 24px 16px; }
+    .locked-icon { font-size: 46px; margin-bottom: 10px; }
+    .locked-card h2 { font-size: 18px; margin-bottom: 8px; color: #b91c1c; }
+    .locked-card p { font-size: 13.5px; color: var(--hint); line-height: 1.5; }
+
     .success-card { text-align: center; padding: 22px 16px; }
     .success-icon { font-size: 46px; margin-bottom: 8px; }
     .success-card h2 { font-size: 18px; margin-bottom: 8px; color: #16a34a; }
@@ -143,6 +148,12 @@
     </div>
 
     <div id="errBox" class="err-banner hidden"></div>
+
+    <div id="lockedCard" class="card locked-card hidden">
+      <div class="locked-icon">🔒</div>
+      <h2>Ссылка недействительна</h2>
+      <p id="lockedReason">Эта одноразовая ссылка уже была использована или срок её действия истёк. Запросите новую персональную ссылку у арендодателя.</p>
+    </div>
 
     <form id="driverForm" novalidate>
       <!-- 1. Личные данные и статус в РФ -->
@@ -357,6 +368,10 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbxjqMGkJBR045NHEBrVlgEWOYeCuqmMqOmTMwMJFkR0UKG90HNYVtuktVdDfcwS27x5YQ/exec';
     const BOT_USERNAME = 'Documents_TS_bot';
     const LBG_LABEL = 'Лицо без гражданства (ВНЖ ЛБГ)';
+    const urlParams = new URLSearchParams(window.location.search);
+    const FORM_TOKEN = (urlParams.get('tok') || urlParams.get('token') || '').trim();
+    const PRESELECT_PLATE = (urlParams.get('plate') || '').trim().toUpperCase();
+    let LINK_VERIFIED = false;
 
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
@@ -392,7 +407,49 @@
       });
     }
 
+    function showLockedScreen(msg) {
+      document.getElementById('driverForm').classList.add('hidden');
+      document.getElementById('errBox').classList.add('hidden');
+      if (msg) document.getElementById('lockedReason').textContent = msg;
+      document.getElementById('lockedCard').classList.remove('hidden');
+    }
+
+    async function verifyFormTokenIfNeeded() {
+      if (!FORM_TOKEN) {
+        showLockedScreen('Анкета доступна только по персональной одноразовой ссылке от арендодателя. Запросите ссылку у арендодателя перед заполнением.');
+        return false;
+      }
+      try {
+        let json = null;
+        try {
+          const r = await fetch(API_URL + '?action=checkFormToken&tok=' + encodeURIComponent(FORM_TOKEN) + '&_t=' + Date.now(), {
+            method: 'GET', credentials: 'omit', redirect: 'follow'
+          });
+          json = await r.json();
+        } catch (e) {
+          json = await jsonpGet({ action: 'checkFormToken', tok: FORM_TOKEN }, 15000);
+        }
+        if (json && json.required === false) {
+          LINK_VERIFIED = true;
+          return true;
+        }
+        if (!json || !json.valid) {
+          showLockedScreen((json && json.message) || 'Эта одноразовая ссылка уже была использована или срок её действия истёк. Запросите новую ссылку у арендодателя.');
+          return false;
+        }
+        LINK_VERIFIED = true;
+        return true;
+      } catch (e) {
+        // При временном сбое сети не блокируем страницу сразу — токен всё равно атомарно проверится при отправке
+        LINK_VERIFIED = true;
+        return true;
+      }
+    }
+
     async function loadFormInit() {
+      const okToken = await verifyFormTokenIfNeeded();
+      if (!okToken) return;
+
       const sel = document.getElementById('carSelection');
       try {
         let json = null;
@@ -406,6 +463,10 @@
           const cars = json.data.cars || json.data.choices || [];
           sel.innerHTML = '<option value="">— Выберите автомобиль —</option>' +
             cars.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+          if (PRESELECT_PLATE) {
+            const foundOpt = Array.from(sel.options).find(opt => opt.value.toUpperCase().indexOf(PRESELECT_PLATE) === 0);
+            if (foundOpt) sel.value = foundOpt.value;
+          }
           if (Array.isArray(json.data.durations) && json.data.durations.length) {
             const dSel = document.getElementById('durationRaw');
             dSel.innerHTML = json.data.durations.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
@@ -683,9 +744,13 @@
       btn.disabled = true;
       btn.textContent = '⏳ Отправка и проверка документов...';
 
+      if (!FORM_TOKEN) {
+        return showErr('Отсутствует одноразовый токен ссылки. Запросите новую персональную ссылку у арендодателя.');
+      }
       const submissionId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const payload = {
         submissionId,
+        formToken: FORM_TOKEN,
         fio,
         birthDate: formatDateRu(birthDate),
         citizenship,
