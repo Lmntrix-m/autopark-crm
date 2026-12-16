@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Анкета водителя — Автопарк Красноярск</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #f3f5f9);
+      --card: var(--tg-theme-secondary-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #1e293b);
+      --hint: var(--tg-theme-hint-color, #64748b);
+      --btn: var(--tg-theme-button-color, #2481cc);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(148, 163, 184, 0.38);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px 12px 48px; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 560px; margin: 0 auto; }
+
+    .hero {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #ffffff; border-radius: 16px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
+    }
+    .hero h1 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .hero p { font-size: 13px; opacity: 0.92; line-height: 1.4; }
+
+    .card {
+      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+    }
+    .sec-title {
+      font-size: 14px; font-weight: 700; color: var(--btn);
+      margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+    }
+
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    .req { color: #dc2626; }
+    .hint { font-size: 11.5px; color: var(--hint); margin-top: 3px; line-height: 1.35; }
+
+    input[type="text"], input[type="tel"], input[type="date"], input[type="number"], select, textarea {
+      -webkit-appearance: none; appearance: none; width: 100%;
+      padding: 10px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.3;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--btn);
+      box-shadow: 0 0 0 2px rgba(36, 129, 204, 0.16);
+    }
+    textarea { min-height: 68px; resize: vertical; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .sub-box {
+      margin-top: 10px; padding: 11px; border-radius: 11px;
+      background: rgba(36, 129, 204, 0.06); border: 1px solid rgba(36, 129, 204, 0.28);
+    }
+    .warn-box {
+      margin-top: 8px; padding: 9px 11px; border-radius: 10px;
+      background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
+      font-size: 12.5px; line-height: 1.4; font-weight: 500;
+    }
+    .warn-box.danger {
+      background: #fee2e2; color: #991b1b; border-color: #ef4444; font-weight: 600;
+    }
+
+    .check-row {
+      display: flex; align-items: flex-start; gap: 9px; cursor: pointer;
+      font-size: 13px; line-height: 1.4; color: var(--text);
+    }
+    .check-row input[type="checkbox"] {
+      width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: var(--btn);
+    }
+
+    .upload-box {
+      border: 1.5px dashed var(--border); border-radius: 11px; padding: 10px;
+      background: var(--bg);
+    }
+    .upload-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 9px 12px; border-radius: 9px; border: none;
+      background: var(--card); color: var(--btn); font-weight: 700; font-size: 13.5px;
+      cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .upload-input { display: none; }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .thumb {
+      position: relative; width: 78px; height: 78px; border-radius: 9px; overflow: hidden;
+      border: 1px solid var(--border); background: #000;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-del {
+      position: absolute; top: 3px; right: 3px; width: 22px; height: 22px;
+      border-radius: 50%; border: none; background: rgba(220, 38, 38, 0.92);
+      color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; line-height: 22px;
+    }
+
+    .btn-submit {
+      -webkit-appearance: none; appearance: none; width: 100%; padding: 14px 16px;
+      border: none; border-radius: 12px; background: #16a34a; color: #ffffff;
+      font-size: 15.5px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+    }
+    .btn-submit:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .err-banner {
+      background: #fee2e2; color: #991b1b; border: 1px solid #ef4444;
+      border-radius: 11px; padding: 11px 12px; margin-bottom: 12px;
+      font-size: 13px; line-height: 1.4; font-weight: 600;
+    }
+
+    .locked-card { text-align: center; padding: 24px 16px; }
+    .locked-icon { font-size: 46px; margin-bottom: 10px; }
+    .locked-card h2 { font-size: 18px; margin-bottom: 8px; color: #b91c1c; }
+    .locked-card p { font-size: 13.5px; color: var(--hint); line-height: 1.5; }
+
+    .success-card { text-align: center; padding: 22px 16px; }
+    .success-icon { font-size: 46px; margin-bottom: 8px; }
+    .success-card h2 { font-size: 18px; margin-bottom: 8px; color: #16a34a; }
+    .success-meta {
+      text-align: left; background: var(--bg); border-radius: 11px; padding: 12px;
+      margin: 12px 0 16px; font-size: 13.5px; line-height: 1.55;
+    }
+    .btn-bot {
+      display: inline-block; width: 100%; padding: 13px 16px; border-radius: 12px;
+      background: #229ED9; color: #ffffff; text-decoration: none;
+      font-weight: 700; font-size: 15px; margin-bottom: 10px;
+    }
+    .btn-again {
+      width: 100%; padding: 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 13.5px; cursor: pointer;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>🚗 Анкета водителя</h1>
+      <p>Оформление договора аренды автомобиля в г. Красноярск. Заполните данные точно по документам и прикрепите чёткие фото.</p>
+    </div>
+
+    <div id="errBox" class="err-banner hidden"></div>
+
+    <div id="lockedCard" class="card locked-card hidden">
+      <div class="locked-icon">🔒</div>
+      <h2>Ссылка недействительна</h2>
+      <p id="lockedReason">Эта одноразовая ссылка уже была использована или срок её действия истёк. Запросите новую персональную ссылку у арендодателя.</p>
+    </div>
+
+    <form id="driverForm" novalidate>
+      <!-- 1. Личные данные и статус в РФ -->
+      <div class="card">
+        <div class="sec-title">1. Личные данные и гражданство</div>
+
+        <div class="field">
+          <label for="fio">ФИО полностью (как в паспорте / ВНЖ) <span class="req">*</span></label>
+          <input type="text" id="fio" placeholder="Иванов Иван Иванович" autocomplete="name" required>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="birthDate">Дата рождения <span class="req">*</span></label>
+            <input type="date" id="birthDate" required>
+          </div>
+          <div class="field">
+            <label for="phone">Телефон <span class="req">*</span></label>
+            <input type="tel" id="phone" placeholder="+7 999 123-45-67" autocomplete="tel" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="citizenship">Гражданство <span class="req">*</span></label>
+          <select id="citizenship" required>
+            <option value="РФ (Российская Федерация)">РФ (Российская Федерация)</option>
+            <option value="Республика Таджикистан">Республика Таджикистан</option>
+            <option value="Кыргызская Республика (Кыргызстан)">Кыргызская Республика (Кыргызстан)</option>
+            <option value="Республика Узбекистан">Республика Узбекистан</option>
+            <option value="Республика Армения">Республика Армения</option>
+            <option value="Азербайджанская Республика">Азербайджанская Республика</option>
+            <option value="Лицо без гражданства (ВНЖ ЛБГ)">Лицо без гражданства (ВНЖ ЛБГ)</option>
+          </select>
+        </div>
+
+        <div id="stayStatusWrap" class="field hidden">
+          <label for="stayStatus">Статус пребывания в РФ <span class="req">*</span></label>
+          <select id="stayStatus">
+            <option value="Временное пребывание (миграционная карта / патент)">Временное пребывание (миграционная карта / патент)</option>
+            <option value="РВП (разрешение на временное проживание)">РВП (разрешение на временное проживание)</option>
+            <option value="ВНЖ (вид на жительство)">ВНЖ (вид на жительство)</option>
+          </select>
+        </div>
+
+        <div id="stayDocBox" class="sub-box hidden">
+          <div class="field">
+            <label for="stayDocNum" id="stayDocNumLbl">Серия и номер ВНЖ <span class="req">*</span></label>
+            <input type="text" id="stayDocNum" placeholder="82 № 1234567">
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="stayDocDate">Дата выдачи <span class="req">*</span></label>
+              <input type="date" id="stayDocDate">
+            </div>
+            <div class="field">
+              <label for="stayDocExpiry" id="stayDocExpiryLbl">Действует до</label>
+              <input type="date" id="stayDocExpiry">
+              <div class="hint" id="stayDocExpiryHint">Если ВНЖ бессрочный — оставьте пустым</div>
+            </div>
+          </div>
+          <div id="vnjWarning" class="warn-box danger hidden"></div>
+        </div>
+      </div>
+
+      <!-- 2. Паспорт и адреса -->
+      <div class="card">
+        <div class="sec-title">2. Паспорт и адрес проживания</div>
+
+        <div class="field" id="passportNumField">
+          <label for="passportNum" id="passportNumLbl">Паспорт (серия и номер) <span class="req">*</span></label>
+          <input type="text" id="passportNum" placeholder="0415 123456">
+          <div class="hint" id="passportHint">РФ: 0000 000000 • РТ: 000000000 • КР/УЗБ/АРМ: AA0000000 • АЗЕР: C00000000</div>
+        </div>
+
+        <div class="field">
+          <label for="passportIssued" id="passportIssuedLbl">Кем и когда выдан документ <span class="req">*</span></label>
+          <textarea id="passportIssued" placeholder="ГУ МВД России по Красноярскому краю, 15.05.2020, код 240-001"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="regAddress">Адрес регистрации (прописка / миграционный учёт в РФ) <span class="req">*</span></label>
+          <textarea id="regAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
+        </div>
+
+        <div class="field">
+          <label class="check-row" for="sameAddressChk">
+            <input type="checkbox" id="sameAddressChk" checked>
+            <span>Фактический адрес проживания совпадает с регистрацией</span>
+          </label>
+        </div>
+
+        <div class="field hidden" id="factAddressWrap">
+          <label for="factAddress">Фактический адрес проживания <span class="req">*</span></label>
+          <textarea id="factAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
+        </div>
+      </div>
+
+      <!-- 3. Водительское удостоверение (раздельные поля) -->
+      <div class="card">
+        <div class="sec-title">3. Водительское удостоверение (ВУ)</div>
+
+        <div class="field">
+          <label for="vuNumber">Серия и номер ВУ <span class="req">*</span></label>
+          <input type="text" id="vuNumber" placeholder="99 20 123456" autocomplete="off" required>
+          <div class="hint">РФ: 00 00 000000 • РТ/УЗБ: AA 0000000 • КР: 000000000 / AA 000000 • АРМ/АЗЕР: AA 000000</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="vuIssueDate">Дата выдачи ВУ <span class="req">*</span></label>
+            <input type="date" id="vuIssueDate" required>
+            <div class="hint">Пункт 4a на лицевой стороне ВУ</div>
+          </div>
+          <div class="field">
+            <label for="vuStartYear">Год начала стажа <span class="req">*</span></label>
+            <input type="number" inputmode="numeric" id="vuStartYear" min="1960" max="2026" placeholder="2018" required>
+            <div class="hint">Графа «Стаж с ...» с обратной стороны</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Автомобиль и срок -->
+      <div class="card">
+        <div class="sec-title">4. Автомобиль и срок аренды</div>
+
+        <div class="field">
+          <label for="carSelection">Выберите автомобиль <span class="req">*</span></label>
+          <select id="carSelection" required>
+            <option value="">Загрузка списка свободных авто...</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="durationRaw">Срок договора аренды <span class="req">*</span></label>
+          <select id="durationRaw" required>
+            <option value="365 суток (1 год — стандартный договор)">365 суток (1 год — стандартный договор)</option>
+            <option value="180 суток (6 месяцев)">180 суток (6 месяцев)</option>
+            <option value="120 суток (4 месяца)">120 суток (4 месяца)</option>
+            <option value="90 суток (3 месяца)">90 суток (3 месяца)</option>
+            <option value="60 суток (2 месяца)">60 суток (2 месяца)</option>
+            <option value="30 суток (1 месяц)">30 суток (1 месяц)</option>
+            <option value="14 суток (2 недели)">14 суток (2 недели)</option>
+            <option value="7 суток (1 неделя)">7 суток (1 неделя)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 5. Фото документов -->
+      <div class="card">
+        <div class="sec-title">5. Фотографии документов (чётко, без бликов)</div>
+
+        <div class="field">
+          <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpVu').click()">📷 Загрузить фото ВУ</button>
+            <input type="file" id="inpVu" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsVu"></div>
+          </div>
+        </div>
+
+        <div class="field" id="passPhotosField">
+          <label id="passPhotosLbl">🛂 Фото паспорта (главный разворот, 1–2 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpPass').click()">📷 Загрузить фото паспорта</button>
+            <input type="file" id="inpPass" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsPass"></div>
+          </div>
+        </div>
+
+        <div class="field hidden" id="stayPhotosField">
+          <label id="stayPhotosLbl">📘 Фото ВНЖ (разворот с фото + регистрация) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpStay').click()">📷 Загрузить фото ВНЖ / РВП</button>
+            <input type="file" id="inpStay" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsStay"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>🏠 Фото прописки / регистрации в РФ (1–2 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpReg').click()">📷 Загрузить фото регистрации</button>
+            <input type="file" id="inpReg" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsReg"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Согласие и отправка -->
+      <div class="card">
+        <div class="field">
+          <label class="check-row" for="opdConsent">
+            <input type="checkbox" id="opdConsent" required>
+            <span>Даю согласие на обработку и передачу персональных данных (в ГИБДД, страховые компании, МВД, суды) и спутниковый мониторинг ТС по ФЗ № 152-ФЗ <span class="req">*</span></span>
+          </label>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn-submit">✅ Отправить анкету</button>
+    </form>
+
+    <div id="successCard" class="card success-card hidden">
+      <div class="success-icon">✅</div>
+      <h2>Анкета успешно отправлена!</h2>
+      <div id="successMeta" class="success-meta"></div>
+      <a id="botConnectBtn" href="https://t.me/Autopark_krsk_bot" target="_blank" rel="noopener" class="btn-bot">🤖 Подключить Telegram-бот автопарка</a>
+      <button type="button" class="btn-again" onclick="window.location.reload()">Заполнить ещё одну анкету</button>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'ВСТАВЬТЕ_URL_НОВОГО_РАЗВЕРТЫВАНИЯ_EXEC'; // <-- ВСТАВЬТЕ URL /exec ИЗ ТЕСТОВОЙ КОПИИ
+    const BOT_USERNAME = 'Autopark_krsk_bot';
+    const LBG_LABEL = 'Лицо без гражданства (ВНЖ ЛБГ)';
+    const urlParams = new URLSearchParams(window.location.search);
+    const FORM_TOKEN = (urlParams.get('tok') || urlParams.get('token') || '').trim();
+    const PRESELECT_PLATE = (urlParams.get('plate') || '').trim().toUpperCase();
+    let LINK_VERIFIED = false;
+
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const photoStore = { vu: [], pass: [], stay: [], reg: [] };
+
+    function showErr(msg) {
+      const box = document.getElementById('errBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function hideErr() { document.getElementById('errBox').classList.add('hidden'); }
+
+    function jsonpGet(paramsObj, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        const cb = '__formJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const s = document.createElement('script');
+        let done = false;
+        const cleanup = () => {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        };
+        const timer = setTimeout(() => {
+          if (done) return; done = true; cleanup();
+          reject(new Error('Таймаут ответа сервера'));
+        }, timeoutMs || 15000);
+        window[cb] = (json) => { if (done) return; done = true; clearTimeout(timer); cleanup(); resolve(json); };
+        s.onerror = () => { if (done) return; done = true; clearTimeout(timer); cleanup(); reject(new Error('Ошибка сети')); };
+        const q = new URLSearchParams({ ...paramsObj, callback: cb, _t: String(Date.now()) });
+        s.src = API_URL + '?' + q.toString();
+        document.head.appendChild(s);
+      });
+    }
+
+    function showLockedScreen(msg) {
+      document.getElementById('driverForm').classList.add('hidden');
+      document.getElementById('errBox').classList.add('hidden');
+      if (msg) document.getElementById('lockedReason').textContent = msg;
+      document.getElementById('lockedCard').classList.remove('hidden');
+    }
+
+    async function verifyFormTokenIfNeeded() {
+      if (!FORM_TOKEN) {
+        showLockedScreen('Анкета доступна только по персональной одноразовой ссылке от арендодателя. Запросите ссылку у арендодателя перед заполнением.');
+        return false;
+      }
+      try {
+        let json = null;
+        try {
+          const r = await fetch(API_URL + '?action=checkFormToken&tok=' + encodeURIComponent(FORM_TOKEN) + '&_t=' + Date.now(), {
+            method: 'GET', credentials: 'omit', redirect: 'follow'
+          });
+          json = await r.json();
+        } catch (e) {
+          json = await jsonpGet({ action: 'checkFormToken', tok: FORM_TOKEN }, 15000);
+        }
+        if (json && json.required === false) {
+          LINK_VERIFIED = true;
+          return true;
+        }
+        if (!json || !json.valid) {
+          showLockedScreen((json && json.message) || 'Эта одноразовая ссылка уже была использована или срок её действия истёк. Запросите новую ссылку у арендодателя.');
+          return false;
+        }
+        LINK_VERIFIED = true;
+        return true;
+      } catch (e) {
+        // При временном сбое сети не блокируем страницу сразу — токен всё равно атомарно проверится при отправке
+        LINK_VERIFIED = true;
+        return true;
+      }
+    }
+
+    async function loadFormInit() {
+      const okToken = await verifyFormTokenIfNeeded();
+      if (!okToken) return;
+
+      const sel = document.getElementById('carSelection');
+      try {
+        let json = null;
+        try {
+          const tokQ = FORM_TOKEN ? ('&tok=' + encodeURIComponent(FORM_TOKEN)) : '';
+          const r = await fetch(API_URL + '?action=formInit' + tokQ + '&_t=' + Date.now(), { method: 'GET', credentials: 'omit', redirect: 'follow' });
+          json = await r.json();
+        } catch (e) {
+          json = await jsonpGet({ action: 'formInit', tok: FORM_TOKEN }, 15000);
+        }
+        if (json && json.ok && json.data) {
+          const cars = json.data.cars || json.data.choices || [];
+          sel.innerHTML = '<option value="">— Выберите автомобиль —</option>' +
+            cars.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+          if (PRESELECT_PLATE) {
+            const foundOpt = Array.from(sel.options).find(opt => opt.value.toUpperCase().indexOf(PRESELECT_PLATE) === 0);
+            if (foundOpt) sel.value = foundOpt.value;
+          }
+          if (Array.isArray(json.data.durations) && json.data.durations.length) {
+            const dSel = document.getElementById('durationRaw');
+            dSel.innerHTML = json.data.durations.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
+          }
+        } else {
+          sel.innerHTML = '<option value="">Не удалось загрузить авто — обновите страницу</option>';
+        }
+      } catch (err) {
+        sel.innerHTML = '<option value="">Ошибка загрузки списка авто — обновите страницу</option>';
+      }
+    }
+
+    function escapeHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function escapeAttr(s) { return escapeHtml(s).replace(/"/g, '&quot;'); }
+
+    function isLbgSelected() { return document.getElementById('citizenship').value === LBG_LABEL; }
+    function isRfSelected() { return document.getElementById('citizenship').value.indexOf('РФ') === 0; }
+    function getEffectiveStayStatus() {
+      if (isRfSelected()) return '';
+      if (isLbgSelected()) return 'ВНЖ (вид на жительство)';
+      return document.getElementById('stayStatus').value;
+    }
+    function isVnjOrRvp() {
+      const st = getEffectiveStayStatus();
+      return st.indexOf('ВНЖ') === 0 || st.indexOf('РВП') === 0;
+    }
+
+    function updateCitizenshipUi() {
+      const rf = isRfSelected();
+      const lbg = isLbgSelected();
+      const stayWrap = document.getElementById('stayStatusWrap');
+      const staySel = document.getElementById('stayStatus');
+      const stayDocBox = document.getElementById('stayDocBox');
+      const stayPhotosField = document.getElementById('stayPhotosField');
+
+      stayWrap.classList.toggle('hidden', rf);
+      if (lbg) {
+        staySel.value = 'ВНЖ (вид на жительство)';
+        staySel.disabled = true;
+      } else {
+        staySel.disabled = false;
+      }
+
+      const st = getEffectiveStayStatus();
+      const isVnj = st.indexOf('ВНЖ') === 0;
+      const isRvp = st.indexOf('РВП') === 0;
+      const showStayDoc = isVnj || isRvp;
+
+      stayDocBox.classList.toggle('hidden', !showStayDoc);
+      stayPhotosField.classList.toggle('hidden', !showStayDoc);
+
+      if (isVnj) {
+        document.getElementById('stayDocNumLbl').innerHTML = 'Серия и номер ВНЖ <span class="req">*</span>';
+        document.getElementById('stayDocNum').placeholder = '82 № 1234567';
+        document.getElementById('stayDocExpiryLbl').textContent = 'Действует до (если срочный)';
+        document.getElementById('stayDocExpiryHint').textContent = 'Если ВНЖ бессрочный — оставьте пустым';
+        document.getElementById('stayPhotosLbl').innerHTML = '📘 Фото ВНЖ (разворот с фото + штамп регистрации, 1–2 фото) <span class="req">*</span>';
+      } else if (isRvp) {
+        document.getElementById('stayDocNumLbl').innerHTML = 'Номер решения / штампа РВП <span class="req">*</span>';
+        document.getElementById('stayDocNum').placeholder = '№ 1234/2025';
+        document.getElementById('stayDocExpiryLbl').innerHTML = 'Срок действия РВП до <span class="req">*</span>';
+        document.getElementById('stayDocExpiryHint').textContent = 'Указан в штампе РВП в паспорте';
+        document.getElementById('stayPhotosLbl').innerHTML = '📘 Фото штампа РВП в паспорте (1–2 фото) <span class="req">*</span>';
+      }
+
+      document.getElementById('passportNumField').classList.toggle('hidden', lbg);
+      document.getElementById('passPhotosField').classList.toggle('hidden', lbg);
+      document.getElementById('passportIssuedLbl').innerHTML = lbg
+        ? 'Кем выдан ВНЖ <span class="req">*</span>'
+        : 'Кем и когда выдан паспорт <span class="req">*</span>';
+
+      checkVnjRuleWarning();
+    }
+
+    function checkVnjRuleWarning() {
+      const warn = document.getElementById('vnjWarning');
+      const st = getEffectiveStayStatus();
+      const dateStr = document.getElementById('stayDocDate').value;
+      const expStr = document.getElementById('stayDocExpiry').value;
+
+      if (st.indexOf('ВНЖ') === 0 && dateStr) {
+        const p = dateStr.split('-').map(Number);
+        const issuedMs = Date.UTC(p[0], p[1] - 1, p[2]);
+        const daysPassed = Math.floor((Date.now() - issuedMs) / 86400000);
+        if (daysPassed >= 365) {
+          warn.textContent = '⚠️ Внимание: с даты получения ВНЖ прошло более 1 года. По закону 313-ФЗ иностранные ВУ в РФ уже недействительны — требуются водительские права РФ!';
+          warn.classList.remove('hidden');
+          return;
+        }
+      }
+
+      if (st.indexOf('РВП') === 0 && expStr) {
+        const ep = expStr.split('-').map(Number);
+        const expMs = Date.UTC(ep[0], ep[1] - 1, ep[2]);
+        const daysLeft = Math.floor((expMs - Date.now()) / 86400000);
+        if (daysLeft < 0) {
+          warn.textContent = '🚨 Срок действия РВП уже истёк! Выдача автомобиля невозможна до продления документов.';
+          warn.classList.remove('hidden');
+          return;
+        } else if (daysLeft <= 30) {
+          warn.textContent = `⚠️ До окончания РВП осталось ${daysLeft} дн. Сообщите арендодателю о планах продления / подачи на ВНЖ.`;
+          warn.classList.remove('hidden');
+          return;
+        }
+      }
+
+      warn.classList.add('hidden');
+    }
+
+    document.getElementById('citizenship').addEventListener('change', updateCitizenshipUi);
+    document.getElementById('stayStatus').addEventListener('change', updateCitizenshipUi);
+    document.getElementById('stayDocDate').addEventListener('change', checkVnjRuleWarning);
+    document.getElementById('stayDocExpiry').addEventListener('change', checkVnjRuleWarning);
+    document.getElementById('sameAddressChk').addEventListener('change', (e) => {
+      document.getElementById('factAddressWrap').classList.toggle('hidden', e.target.checked);
+    });
+
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Повреждённое изображение'));
+          img.onload = () => {
+            const maxDim = 1350;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            const base64 = dataUrl.split(',')[1];
+            resolve({ base64, mimeType: 'image/jpeg', preview: dataUrl });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderThumbs(key, containerId) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = '';
+      photoStore[key].forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'thumb';
+        div.innerHTML = `<img src="${item.preview}" alt="photo"><button type="button" class="thumb-del" title="Удалить">×</button>`;
+        div.querySelector('.thumb-del').addEventListener('click', () => {
+          photoStore[key].splice(idx, 1);
+          renderThumbs(key, containerId);
+        });
+        box.appendChild(div);
+      });
+    }
+
+    function bindPhotoInput(inputId, key, thumbsId, maxFiles) {
+      const inp = document.getElementById(inputId);
+      inp.addEventListener('change', async () => {
+        hideErr();
+        const files = Array.from(inp.files || []);
+        for (const f of files) {
+          if (photoStore[key].length >= maxFiles) break;
+          try {
+            const compressed = await compressImageFile(f);
+            photoStore[key].push(compressed);
+          } catch (e) {
+            showErr('Не удалось обработать одно из фото. Попробуйте сделать снимок ещё раз.');
+          }
+        }
+        inp.value = '';
+        renderThumbs(key, thumbsId);
+      });
+    }
+
+    bindPhotoInput('inpVu', 'vu', 'thumbsVu', 3);
+    bindPhotoInput('inpPass', 'pass', 'thumbsPass', 3);
+    bindPhotoInput('inpStay', 'stay', 'thumbsStay', 3);
+    bindPhotoInput('inpReg', 'reg', 'thumbsReg', 3);
+
+    function formatDateRu(iso) {
+      if (!iso) return '';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : iso;
+    }
+
+    function normalizePhoneLast10(raw) {
+      const d = String(raw || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    async function pollWebFormResult(submissionId, maxWaitMs) {
+      const started = Date.now();
+      while (Date.now() - started < maxWaitMs) {
+        await new Promise(r => setTimeout(r, 2500));
+        try {
+          const check = await jsonpGet({ action: 'checkWebForm', submissionId }, 12000);
+          if (check && check.ok && check.data && check.data.found) {
+            return check.data.result || {};
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    document.getElementById('driverForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideErr();
+
+      const fio = document.getElementById('fio').value.trim();
+      const birthDate = document.getElementById('birthDate').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      const citizenship = document.getElementById('citizenship').value;
+      const stayStatus = getEffectiveStayStatus();
+      const stayDocNum = document.getElementById('stayDocNum').value.trim();
+      const stayDocDate = document.getElementById('stayDocDate').value.trim();
+      const stayDocExpiry = document.getElementById('stayDocExpiry').value.trim();
+      const lbg = isLbgSelected();
+      const needStay = isVnjOrRvp();
+
+      const passportNum = lbg ? ('ВНЖ ЛБГ ' + stayDocNum) : document.getElementById('passportNum').value.trim();
+      const passportIssued = document.getElementById('passportIssued').value.trim();
+      const regAddress = document.getElementById('regAddress').value.trim();
+      const sameAddr = document.getElementById('sameAddressChk').checked;
+      const factAddress = sameAddr ? regAddress : document.getElementById('factAddress').value.trim();
+
+      const vuNumber = document.getElementById('vuNumber').value.trim();
+      const vuIssueDateIso = document.getElementById('vuIssueDate').value.trim();
+      const vuIssueDateRu = formatDateRu(vuIssueDateIso);
+      const vuStartYear = document.getElementById('vuStartYear').value.trim();
+
+      const carSelection = document.getElementById('carSelection').value;
+      const durationRaw = document.getElementById('durationRaw').value;
+      const opdConsent = document.getElementById('opdConsent').checked;
+
+      if (!fio || fio.split(/\s+/).length < 2) return showErr('Введите ФИО полностью (минимум фамилия и имя).');
+      if (!birthDate) return showErr('Укажите дату рождения.');
+      if (normalizePhoneLast10(phone).length < 10) return showErr('Введите корректный номер телефона (10 цифр).');
+      if (needStay && !stayDocNum) return showErr('Укажите серию и номер ВНЖ или номер решения РВП.');
+      if (needStay && !stayDocDate) return showErr('Укажите дату выдачи ВНЖ / РВП.');
+      if (stayStatus.indexOf('РВП') === 0 && !stayDocExpiry) return showErr('Укажите срок действия РВП.');
+      if (!lbg && !passportNum) return showErr('Укажите серию и номер паспорта.');
+      if (!passportIssued) return showErr('Укажите, кем и когда выдан документ.');
+      if (!regAddress) return showErr('Укажите адрес регистрации (прописки).');
+      if (!sameAddr && !factAddress) return showErr('Укажите фактический адрес проживания.');
+
+      if (!vuNumber || vuNumber.length < 5) return showErr('Укажите серию и номер водительского удостоверения (ВУ).');
+      if (!vuIssueDateIso) return showErr('Укажите дату выдачи ВУ (пункт 4a на лицевой стороне прав).');
+      const vuParts = vuIssueDateIso.split('-').map(Number);
+      if (Date.UTC(vuParts[0], vuParts[1] - 1, vuParts[2]) > Date.now() + 86400000) {
+        return showErr('Дата выдачи ВУ не может быть в будущем.');
+      }
+      if (!vuStartYear || Number(vuStartYear) < 1960 || Number(vuStartYear) > 2026) {
+        return showErr('Укажите корректный год начала стажа (например, 2018).');
+      }
+      if (Number(vuStartYear) > vuParts[0]) {
+        return showErr('Год начала стажа не может быть позже года выдачи ВУ.');
+      }
+
+      if (!carSelection) return showErr('Выберите автомобиль из списка.');
+      if (!photoStore.vu.length) return showErr('Прикрепите фото водительского удостоверения (ВУ).');
+      if (!lbg && !photoStore.pass.length) return showErr('Прикрепите фото паспорта.');
+      if (needStay && !photoStore.stay.length) return showErr('Прикрепите фото ВНЖ или штампа РВП.');
+      if (!photoStore.reg.length) return showErr('Прикрепите фото прописки / регистрации.');
+      if (!opdConsent) return showErr('Необходимо дать согласие на обработку персональных данных (152-ФЗ).');
+
+      const vuDetailsRaw = `${vuNumber} (выдано ${vuIssueDateRu}, стаж с ${vuStartYear} г.)`;
+
+      const btn = document.getElementById('submitBtn');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Отправка и проверка документов...';
+
+      if (!FORM_TOKEN) {
+        return showErr('Отсутствует одноразовый токен ссылки. Запросите новую персональную ссылку у арендодателя.');
+      }
+      const submissionId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const payload = {
+        submissionId,
+        formToken: FORM_TOKEN,
+        fio,
+        birthDate: formatDateRu(birthDate),
+        citizenship,
+        stayStatus,
+        stayDocNum,
+        stayDocDate,
+        stayDocExpiry,
+        phone,
+        passportNum,
+        passportIssued,
+        regAddress,
+        factAddress,
+        vuNumber,
+        vuIssueDate: vuIssueDateRu,
+        vuDetailsRaw,
+        vuStartYear,
+        carSelection,
+        durationRaw,
+        opdConsent,
+        vuPhotos: photoStore.vu.map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        passportPhotos: photoStore.pass.map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        stayDocPhotos: photoStore.stay.map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        regPhotos: photoStore.reg.map(x => ({ base64: x.base64, mimeType: x.mimeType }))
+      };
+
+      const bodyStr = JSON.stringify(payload);
+      let resultData = null;
+
+      try {
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            credentials: 'omit',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          });
+          const json = await res.json();
+          if (!json || !json.ok) throw new Error((json && json.error) || 'Ошибка сервера');
+          resultData = json.data || {};
+        } catch (fetchErr) {
+          resultData = await pollWebFormResult(submissionId, 8000);
+          if (!resultData) {
+            try {
+              await fetch(API_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: bodyStr
+              });
+            } catch (e2) {}
+            resultData = await pollWebFormResult(submissionId, 65000);
+          }
+          if (!resultData) {
+            throw new Error(fetchErr && fetchErr.message && fetchErr.message.indexOf('Failed') === -1
+              ? fetchErr.message
+              : 'Сервер обрабатывает анкету дольше обычного. Подождите 1 минуту и уточните у арендодателя, не отправляя повторно.');
+          }
+        }
+
+        const p10 = normalizePhoneLast10(phone);
+        const botUrl = `https://t.me/${BOT_USERNAME}?start=p_${p10}`;
+        document.getElementById('botConnectBtn').href = botUrl;
+
+        document.getElementById('successMeta').innerHTML =
+          `👤 <strong>Водитель:</strong> ${escapeHtml(resultData.driverName || fio)}<br>` +
+          `🚗 <strong>Автомобиль:</strong> ${escapeHtml(resultData.plate || carSelection.split(' ')[0])}<br>` +
+          `📄 <strong>Статус:</strong> ${escapeHtml(resultData.status || 'Принята')} (${escapeHtml(resultData.contractNo || '—')})<br>` +
+          `📅 <strong>Дата:</strong> ${escapeHtml(resultData.startDate || '')}<br><br>` +
+          `Нажмите синюю кнопку ниже и нажмите <strong>«Старт»</strong> в боте, чтобы получать чеки, документы на авто и уведомления.`;
+
+        document.getElementById('driverForm').classList.add('hidden');
+        document.getElementById('successCard').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        showErr(err && err.message ? err.message : String(err));
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
+
+    updateCitizenshipUi();
+    loadFormInit();
+  </script>
+</body>
+</html>
