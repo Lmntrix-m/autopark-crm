@@ -3715,8 +3715,9 @@
             <span class="status-pill ${statusCls}">${statusLbl}</span>
           </div>
           <div class="meta">
-            ${isPending ? 'Username' : 'Telegram ID'}: <strong>${escapeHtml(u.tgId)}</strong> • Включено прав: <strong class="js-perm-cnt">${(u.perms || []).length}</strong> из ${permsMeta.length}
-            ${isPending ? '<br><i>Попросите сотрудника открыть @Documents_TS_bot и нажать «Старт» — права включатся автоматически.</i>' : ''}
+            ${isPending ? 'Username' : 'Telegram ID'}: <strong>${escapeHtml(u.tgId)}</strong> • Включено прав: <strong class="js-perm-cnt">${(u.perms || []).length}</strong> из ${permsMeta.length}<br>
+            📲 Приложение (PWA): ${u.hasPwaKey ? `<strong style="color:#16a34a;">🟢 выдано</strong>${u.pwaUpdatedAt ? ' (' + escapeHtml(u.pwaUpdatedAt) + ')' : ''}` : '<span>⚪ не выдавалось</span>'}
+            ${isPending ? '<br><i>Попросите сотрудника открыть @Documents_TS_bot и нажать «Старт» — права в боте включатся автоматически (PWA-ссылку можно выдать уже сейчас).</i>' : ''}
           </div>
 
           <label class="check-row" for="${up}active" style="margin-bottom:6px;">
@@ -3735,9 +3736,11 @@
 
           <div class="doc-edit">
             <button type="button" class="btn-oil-done btn-full js-acc-save">💾 Сохранить права</button>
-            <button type="button" class="btn-tg js-acc-notify">📩 Выслать кнопку CRM</button>
-            <button type="button" class="btn-danger-outline js-acc-del">🗑 Удалить</button>
-          </div>`;
+            <button type="button" class="btn-save js-acc-pwa">${u.hasPwaKey ? '📲 PWA-ссылка ✓' : '📲 Выдать PWA'}</button>
+            <button type="button" class="btn-tg js-acc-notify">📩 Кнопка в бот</button>
+            <button type="button" class="btn-danger-outline btn-full js-acc-del">🗑 Удалить сотрудника</button>
+          </div>
+          <div class="expand-panel hidden js-acc-pwa-panel"></div>`;
         list.appendChild(card);
 
         const chks = Array.from(card.querySelectorAll('.js-perm-chk'));
@@ -3763,6 +3766,7 @@
         card.querySelector('.js-pr-none').addEventListener('click', () => applyPreset([]));
 
         card.querySelector('.js-acc-save').addEventListener('click', (e) => saveAccessUser(u, card, up, e.target));
+        card.querySelector('.js-acc-pwa').addEventListener('click', (e) => openStaffPwaPanel(u, card.querySelector('.js-acc-pwa-panel'), e.target, false));
         card.querySelector('.js-acc-notify').addEventListener('click', (e) => notifyAccessUserNow(u, e.target));
         card.querySelector('.js-acc-del').addEventListener('click', (e) => deleteAccessUserNow(u, e.target));
       });
@@ -3828,6 +3832,116 @@
       } catch (err) {
         showError(err);
       } finally {
+        btn.textContent = old;
+        btn.disabled = false;
+      }
+    }
+
+function buildStaffPwaShareText(name, url) {
+      return [
+        `Привет, ${name}! Вот твоя личная ссылка для установки приложения «Автопарк CRM»:`,
+        url,
+        '',
+        'Как установить иконкой на телефон:',
+        '1) Открой ссылку в Chrome (Android) или Safari (iPhone) — доступ сохранится сам.',
+        '2) Нажми «Установить приложение» / «Поделиться → На экран Домой».',
+        'Ссылка персональная — никому её не пересылай.'
+      ].join('\n');
+    }
+
+    async function openStaffPwaPanel(u, panel, triggerBtn, regenerate) {
+      if (!panel) return;
+      if (!regenerate && !panel.classList.contains('hidden') && panel.dataset.loaded === '1') {
+        panel.classList.add('hidden');
+        return;
+      }
+      if (regenerate) {
+        if (!(await askConfirm(`Перевыпустить PWA-ключ для ${u.name}?\nСтарая ссылка и установленная на его телефоне сессия перестанут работать.`))) return;
+      }
+
+      const oldText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) { triggerBtn.textContent = 'Генерируем...'; triggerBtn.disabled = true; }
+      panel.classList.remove('hidden');
+      panel.innerHTML = '<div class="pay-item-meta">⏳ Формируем персональную PWA-ссылку...</div>';
+
+      try {
+        const res = await callApi('issueStaffPwaKey', {
+          row: u.row,
+          regenerate: regenerate ? 'true' : 'false',
+          sendToBot: 'false'
+        }, 20000);
+
+        const url = res.installUrl || '';
+        const shareText = buildStaffPwaShareText(u.name, url);
+        const copied = await copyToClipboard(shareText);
+        const isNumericTg = /^\d+$/.test(String(u.tgId || '').trim());
+
+        panel.dataset.loaded = '1';
+        panel.innerHTML = `
+          <div class="pay-subhead" style="margin-top:0;">📲 Персональное приложение (PWA) для ${escapeHtml(u.name)}</div>
+          <div class="meta" style="margin-bottom:6px;">
+            Работает строго по его галочкам прав выше. Если снять галочку или выключить доступ — изменения сработают сразу.<br>
+            ${copied ? '<strong style="color:#16a34a;">✅ Готовое сообщение со ссылкой уже скопировано в буфер!</strong>' : ''}
+          </div>
+          <input type="text" readonly class="field-input js-pwa-url-inp" value="${escapeHtml(url)}" onclick="this.select()" style="font-size:11.5px;margin-bottom:6px;">
+          <div class="doc-edit" style="margin-top:4px;">
+            <button type="button" class="btn-save js-pwa-copy">📋 Скопировать текст</button>
+            ${isNumericTg ? `<button type="button" class="btn-tg js-pwa-send-bot">✈️ Выслать в бот</button>` : `<button type="button" class="btn-copy js-pwa-copy-url">🔗 Только ссылка</button>`}
+            <button type="button" class="btn-warn js-pwa-regen">🔄 Новый ключ</button>
+            <button type="button" class="btn-danger-outline js-pwa-revoke">🚫 Отозвать PWA</button>
+          </div>`;
+
+        panel.querySelector('.js-pwa-copy').addEventListener('click', async (ev) => {
+          if (await copyToClipboard(shareText)) {
+            const o = ev.target.textContent; ev.target.textContent = '✅ Скопировано!';
+            setTimeout(() => { ev.target.textContent = o; }, 1600);
+          } else notifyUser(url);
+        });
+        const onlyUrlBtn = panel.querySelector('.js-pwa-copy-url');
+        if (onlyUrlBtn) {
+          onlyUrlBtn.addEventListener('click', async (ev) => {
+            if (await copyToClipboard(url)) {
+              const o = ev.target.textContent; ev.target.textContent = '✅ Скопировано!';
+              setTimeout(() => { ev.target.textContent = o; }, 1600);
+            }
+          });
+        }
+        const sendBotBtn = panel.querySelector('.js-pwa-send-bot');
+        if (sendBotBtn) {
+          sendBotBtn.addEventListener('click', async (ev) => {
+            const o = ev.target.textContent; ev.target.textContent = 'Отправка...'; ev.target.disabled = true;
+            try {
+              const sRes = await callApi('issueStaffPwaKey', { row: u.row, regenerate: 'false', sendToBot: 'true' }, 20000);
+              notifyUser(sRes.sentToBot
+                ? `✅ Персональная PWA-ссылка отправлена ${u.name} в Telegram!`
+                : `⚠️ ${sRes.botNote || 'Не удалось отправить в бот — скопируйте ссылку кнопкой слева.'}`);
+            } catch (errS) { showError(errS); }
+            finally { ev.target.textContent = o; ev.target.disabled = false; }
+          });
+        }
+        panel.querySelector('.js-pwa-regen').addEventListener('click', (ev) => openStaffPwaPanel(u, panel, ev.target, true));
+        panel.querySelector('.js-pwa-revoke').addEventListener('click', (ev) => revokeStaffPwaNow(u, ev.target));
+
+        if (triggerBtn && !regenerate) {
+          triggerBtn.textContent = '📲 PWA-ссылка ✓';
+          triggerBtn.disabled = false;
+        }
+      } catch (err) {
+        panel.innerHTML = `<div style="color:#dc2626;font-size:12px;">Ошибка: ${escapeHtml(err.message || err)}</div>`;
+        if (triggerBtn) { triggerBtn.textContent = oldText; triggerBtn.disabled = false; }
+        showError(err);
+      }
+    }
+
+    async function revokeStaffPwaNow(u, btn) {
+      if (!(await askConfirm(`Отозвать PWA-доступ у ${u.name}?\nУстановленная иконка на его телефоне перестанет загружать данные (вход через Telegram останется по его галочкам).`))) return;
+      const old = btn.textContent; btn.textContent = 'Отзываем...'; btn.disabled = true;
+      try {
+        await callApi('revokeStaffPwaKey', { row: u.row }, 15000);
+        notifyUser(`🚫 PWA-ключ для ${u.name} отозван.`);
+        await loadAccessUsers();
+      } catch (err) {
+        showError(err);
         btn.textContent = old;
         btn.disabled = false;
       }
