@@ -7,7 +7,15 @@
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Автопарк CRM</title>
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Автопарк CRM">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="./api-config.js?v=20261218_7"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f4f4f9);
@@ -358,6 +366,46 @@
 
     .msg { padding: 16px; border-radius: 10px; background: var(--card-bg); text-align: center; font-size: 14px; margin-bottom: 10px; }
     .error { color: #d93025; border: 1px solid #f5c2c7; background: #f8d7da; }
+
+    .offline-banner {
+      background: #991b1b; color: #ffffff; border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 10px; font-size: 12.5px; font-weight: 700; text-align: center;
+    }
+    .backend-pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(36, 129, 204, 0.14); color: var(--btn); white-space: nowrap; cursor: pointer;
+    }
+    .backend-pill.selfhost { background: #dcfce7; color: #15803d; }
+    .car-docs-strip { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
+    .doc-chip {
+      display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 8px;
+      font-size: 11px; font-weight: 700; text-decoration: none;
+      background: var(--bg); color: var(--hint); border: 1px solid rgba(128,128,128,0.22);
+    }
+    .doc-chip.ok { background: rgba(22, 163, 74, 0.12); color: #15803d; border-color: rgba(22, 163, 74, 0.42); }
+    .driver-portal-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;
+      padding: 7px 8px; border-radius: 9px; background: rgba(36, 129, 204, 0.08);
+      border: 1px solid rgba(36, 129, 204, 0.28);
+    }
+    .driver-portal-bar button, .driver-portal-bar a { flex: 1; min-width: 96px; text-align: center; text-decoration: none; }
+    .src-badge {
+      display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 7px;
+      background: rgba(36, 129, 204, 0.14); color: var(--btn);
+    }
+    .src-badge.src-stock { background: #fef3c7; color: #b45309; }
+    .src-badge.src-retro { background: #ede9fe; color: #6d28d9; }
+    .src-badge.src-import { background: #e0f2fe; color: #0369a1; }
+    .srv-detail-box {
+      padding: 7px 9px; border-radius: 8px; background: var(--bg);
+      border: 1px solid rgba(128,128,128,0.2); font-size: 12px; line-height: 1.45; margin-top: 6px;
+    }
+    .ping-box {
+      padding: 8px 10px; border-radius: 9px; background: var(--bg);
+      border: 1px solid rgba(128,128,128,0.25); font-size: 12px; line-height: 1.45; margin: 8px 0;
+    }
+    .ping-box.ok { border-color: #16a34a; color: #15803d; background: rgba(22, 163, 74, 0.10); }
+    .ping-box.err { border-color: #dc2626; color: #b91c1c; background: rgba(220, 38, 38, 0.10); }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -376,11 +424,15 @@
   <div class="header">
     <h1 id="userName">Автопарк CRM</h1>
     <div class="header-right">
+      <span id="backendPill" class="backend-pill" onclick="openServerModal()" title="Текущий сервер">☁️ GAS</span>
       <a href="form.html?v=20261122_1" id="btnNewForm" class="btn-new-form" title="Открыть анкету водителя">+ Анкета</a>
+      <button class="btn-refresh" onclick="openServerModal()" title="Сервер и PWA">⚙️</button>
       <button class="btn-refresh" onclick="loadInitial()" title="Обновить">↻</button>
       <span id="userRole" class="role-badge">...</span>
     </div>
   </div>
+
+  <div id="offlineBanner" class="offline-banner hidden">📡 Нет подключения к интернету — данные могут быть неактуальны</div>
 
   <div id="statusMsg" class="msg">Загрузка данных автопарка...</div>
 
@@ -423,6 +475,10 @@
       <button class="tab" id="tabOsagoBtn" data-tab="osago" onclick="switchTab('osago')">ОСАГО</button>
       <button class="tab" id="tabToBtn" data-tab="to" onclick="switchTab('to')">ТО</button>
       <button class="tab" id="tabOilBtn" data-tab="oil" onclick="switchTab('oil')">Масло</button>
+      <button class="tab hidden" id="tabStockBtn" data-tab="stock" onclick="switchTab('stock')">
+        📦 Склад <span id="stockBadge" class="tab-badge badge-amber hidden">0</span>
+      </button>
+      <button class="tab hidden" id="tabServiceBtn" data-tab="service" onclick="switchTab('service')">📖 Сервис</button>
       <button class="tab hidden" id="tabAccessBtn" data-tab="access" onclick="switchTab('access')">👥 Доступы</button>
     </div>
 
@@ -663,6 +719,81 @@
       <div id="oilList"></div>
     </div>
 
+    <div id="stockSection" class="hidden">
+      <div class="evening-bar">
+        <button class="btn-oil-done" style="flex:1;" onclick="toggleStockForm('in')">➕ Положить</button>
+        <button class="btn-warn" style="flex:1;" onclick="toggleStockForm('out')">➖ Взять на авто</button>
+        <button class="btn-copy" style="flex:0.9;" onclick="toggleStockForm('new')">🆕 Позиция</button>
+      </div>
+
+      <div id="stockInForm" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">➕ Приход на склад (антидубль расходов)</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="stk_in_sku">Позиция склада *</label><select id="stk_in_sku"></select></div>
+          <div class="field-group"><label class="field-lbl" for="stk_in_qty">Количество *</label><input type="text" inputmode="decimal" id="stk_in_qty" class="field-input" placeholder="4"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_in_sum">Общая сумма (₽)</label><input type="text" inputmode="numeric" id="stk_in_sum" class="field-input" placeholder="0 = без цены"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_in_date">Дата</label><input type="date" id="stk_in_date" class="field-input"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_in_note">Комментарий</label><input type="text" id="stk_in_note" class="field-input" placeholder="Магазин / примечание"></div>
+          <label class="check-row" for="stk_in_exp"><input type="checkbox" id="stk_in_exp"><span>💸 Записать в «Расходы» (снимите, если чек уже учтён!)</span></label>
+          <button class="btn-oil-done btn-full" onclick="submitStockIn(this)">✅ Оприходовать на склад</button>
+        </div>
+      </div>
+
+      <div id="stockOutForm" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">➖ Списание со склада на авто (без дубля расходов + в Сервисную книжку)</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="stk_out_sku">Позиция (в наличии) *</label><select id="stk_out_sku"></select></div>
+          <div class="field-group"><label class="field-lbl" for="stk_out_qty">Сколько берём *</label><input type="text" inputmode="decimal" id="stk_out_qty" class="field-input" value="1"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_out_plate">Автомобиль *</label><select id="stk_out_plate"></select></div>
+          <div class="field-group"><label class="field-lbl" for="stk_out_km">Пробег (км)</label><input type="text" inputmode="numeric" id="stk_out_km" class="field-input" placeholder="Необязательно"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_out_note">Комментарий</label><input type="text" id="stk_out_note" class="field-input" placeholder="Замена масла / долив"></div>
+          <button class="btn-warn btn-full" onclick="submitStockOut(this)">✅ Списать со склада</button>
+        </div>
+      </div>
+
+      <div id="stockNewForm" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">🆕 Новая позиция в каталоге склада</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="stk_new_name">Наименование *</label><input type="text" id="stk_new_name" class="field-input" placeholder="Напр. Колодки задние Honda Fit"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_new_cat">Категория</label><select id="stk_new_cat"><option value="Масла и жидкости">Масла и жидкости</option><option value="Фильтры">Фильтры</option><option value="Тормоза">Тормоза</option><option value="Свет / Электрика">Свет / Электрика</option><option value="Подвеска / Расходники">Подвеска / Расходники</option><option value="Прочее">Прочее</option></select></div>
+          <div class="field-group"><label class="field-lbl" for="stk_new_unit">Ед. изм.</label><select id="stk_new_unit"><option value="шт">шт</option><option value="л">л</option><option value="компл">компл</option><option value="упак">упак</option></select></div>
+          <div class="field-group"><label class="field-lbl" for="stk_new_min">Мин. остаток</label><input type="text" inputmode="decimal" id="stk_new_min" class="field-input" value="2"></div>
+          <div class="field-group"><label class="field-lbl" for="stk_new_note">Совместимость</label><input type="text" id="stk_new_note" class="field-input" placeholder="Fit / Insight"></div>
+          <button class="btn-save btn-full" onclick="submitStockNewItem(this)">💾 Добавить позицию</button>
+        </div>
+      </div>
+
+      <div id="stockSummaryBox"></div>
+      <div class="filters">
+        <button class="chip active" onclick="filterStock('all', this)">Все</button>
+        <button class="chip" onclick="filterStock('low', this)">🟡 Мало / 0</button>
+        <button class="chip" onclick="filterStock('oil', this)">🛢️ Масла</button>
+        <button class="chip" onclick="filterStock('filters', this)">🔧 Фильтры</button>
+        <button class="chip" onclick="filterStock('other', this)">🛑 Прочее</button>
+      </div>
+      <div style="margin-bottom:10px;"><input type="text" id="stockSearch" class="field-input" placeholder="🔍 Поиск по названию или SKU..." oninput="renderStock()"></div>
+      <div id="stockList"></div>
+      <div id="stockMovesBox"></div>
+    </div>
+
+    <div id="serviceSection" class="hidden">
+      <div class="evening-bar">
+        <select id="srvCarFilter" onchange="loadServiceLog()" style="flex:1;"></select>
+        <select id="srvSourceFilter" onchange="renderServiceLog()" style="flex:0.8;">
+          <option value="all">Все источники</option>
+          <option value="Бот">Бот (ТО/чеки)</option>
+          <option value="Склад">📦 Склад</option>
+          <option value="Ретро-разбор">🤖 Ретро</option>
+          <option value="Импорт архива">📥 Архив</option>
+        </select>
+      </div>
+      <div class="evening-bar hidden" id="srvRetroBar">
+        <button class="btn-evening" onclick="runRetroServiceReceiptsNow(this)">🤖 Ретро-разбор старых чеков через Gemini (порция)</button>
+      </div>
+      <div id="serviceTotalsBox"></div>
+      <div id="serviceLogList"><div class="msg">Загрузка Сервисной книжки...</div></div>
+    </div>
+
     <div id="accessSection" class="hidden">
       <div class="info-tip">
         🔑 <strong>Управление правами галочками:</strong> можно добавлять по <strong>@username</strong> или числовому ID и сразу выбирать нужные разделы. Также доступно в чате бота командой <strong>/access</strong>.
@@ -708,9 +839,55 @@
       </div>
     </div>
   </div>
+  <div id="serverModal" class="crm-modal-backdrop hidden">
+    <div class="crm-modal-box" style="max-width:390px;max-height:88vh;overflow-y:auto;">
+      <div class="card-top" style="margin-bottom:10px;">
+        <span style="font-weight:700;font-size:15px;">⚙️ Сервер (GAS / WireGuard) и PWA</span>
+        <button type="button" class="btn-mini" onclick="closeServerModal()">✕</button>
+      </div>
+      <div class="doc-edit" style="margin-top:0;">
+        <div class="field-group full">
+          <label class="field-lbl" for="srv_mode_sel">Режим бэкенда</label>
+          <select id="srv_mode_sel" onchange="onServerModeChange()">
+            <option value="gas">☁️ Google Apps Script (текущий боевой)</option>
+            <option value="selfhost">🏠 Домашний сервер (PostgreSQL + WireGuard)</option>
+          </select>
+        </div>
+        <div class="field-group full" id="srv_gas_pwa_wrap">
+          <label class="field-lbl" for="srv_pwa_tok">PWA-ключ (для запуска иконкой вне Telegram)</label>
+          <input type="password" id="srv_pwa_tok" class="field-input" placeholder="Вставьте pwa_... или откройте ссылку из меню таблицы">
+        </div>
+        <div class="field-group full hidden" id="srv_sh_url_wrap">
+          <label class="field-lbl" for="srv_sh_url">URL домашнего API (внутри WireGuard)</label>
+          <input type="url" id="srv_sh_url" class="field-input" placeholder="http://10.8.0.1:8080/api/crm">
+        </div>
+        <div class="field-group full hidden" id="srv_sh_tok_wrap">
+          <label class="field-lbl" for="srv_sh_tok">Bearer-токен домашнего сервера</label>
+          <input type="password" id="srv_sh_tok" class="field-input" placeholder="Секретный API-ключ сервера">
+        </div>
+      </div>
+      <div id="srvPingResult" class="ping-box hidden"></div>
+      <div class="doc-edit" style="margin-top:8px;">
+        <button type="button" class="btn-copy" onclick="testBackendPing(this)">🔌 Проверить (ping)</button>
+        <button type="button" class="btn-oil-done" onclick="saveServerSettings()">💾 Сохранить</button>
+      </div>
+      <div class="expand-panel" style="margin-top:12px;">
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">📲 Установка как приложение (PWA)</div>
+        <div id="pwaInstallHint" style="font-size:11.5px;color:var(--hint);line-height:1.45;margin-bottom:8px;">
+          Откройте ссылку с PWA-ключом в Chrome (Android) или Safari (iPhone) и добавьте иконку на рабочий стол — CRM будет работать без Telegram.
+        </div>
+        <button type="button" id="btnPwaInstall" class="btn-tg" style="width:100%;" onclick="triggerPwaInstall()">📲 Установить приложение (PWA)</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxjqMGkJBR045NHEBrVlgEWOYeCuqmMqOmTMwMJFkR0UKG90HNYVtuktVdDfcwS27x5YQ/exec';
+    const FALLBACK_API_URL = 'https://script.google.com/macros/s/AKfycbxjqMGkJBR045NHEBrVlgEWOYeCuqmMqOmTMwMJFkR0UKG90HNYVtuktVdDfcwS27x5YQ/exec';
+    function getActiveApiUrl() {
+      return (window.CRM_API_CONFIG && typeof window.CRM_API_CONFIG.getActiveUrl === 'function')
+        ? window.CRM_API_CONFIG.getActiveUrl()
+        : FALLBACK_API_URL;
+    }
     const BOT_USERNAME = 'Documents_TS_bot';
     const PHOTOCONTROL_BASE_URL = 'https://lmntrix-m.github.io/autopark-crm/photocontrol.html?v=20261121_1';
     const MY_NALOG_URL = 'https://lknpd.nalog.ru/';
@@ -772,6 +949,10 @@
     let preferJsonp = false;
     let finPeriodsInitialized = false;
     let toastTimer = null;
+    let stockSummaryData = null;
+    let currentStockFilter = 'all';
+    let serviceLogData = null;
+    let deferredPwaPrompt = null;
 
     document.addEventListener('pointerdown', (e) => {
       const el = e.target && e.target.closest ? e.target.closest('input, textarea, select') : null;
@@ -926,17 +1107,26 @@
     }
 
     function buildQueryParams(action, extraParams, callbackName) {
-      const params = new URLSearchParams({ action, initData: resolveInitData(), _t: String(Date.now()), ...extraParams });
+      const initData = resolveInitData();
+      const pwaToken = (!initData && window.CRM_API_CONFIG) ? window.CRM_API_CONFIG.getPwaToken() : '';
+      const base = { action, _t: String(Date.now()), ...extraParams };
+      if (initData) base.initData = initData;
+      if (pwaToken) base.pwaToken = pwaToken;
+      const params = new URLSearchParams(base);
       if (callbackName) params.set('callback', callbackName);
       return params.toString();
     }
 
     async function callApiFetch(action, extraParams, timeoutMs) {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs || 8000) : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs || 9000) : null;
+      const extraHeaders = (window.CRM_API_CONFIG && typeof window.CRM_API_CONFIG.getExtraHeaders === 'function')
+        ? window.CRM_API_CONFIG.getExtraHeaders()
+        : {};
       try {
-        const res = await fetch(API_URL + '?' + buildQueryParams(action, extraParams), {
+        const res = await fetch(getActiveApiUrl() + '?' + buildQueryParams(action, extraParams), {
           method: 'GET', credentials: 'omit', redirect: 'follow',
+          headers: extraHeaders,
           signal: controller ? controller.signal : undefined
         });
         const text = await res.text();
@@ -958,19 +1148,24 @@
           reject(new Error('Превышено время ожидания ответа сервера (JSONP).'));
         }, timeoutMs || 15000);
         window[cbName] = (json) => { if (settled) return; settled = true; clearTimeout(timer); cleanup(); resolve(json); };
-        script.onerror = () => { if (settled) return; settled = true; clearTimeout(timer); cleanup(); reject(new Error('Ошибка сети при обращении к Apps Script.')); };
-        script.src = API_URL + '?' + buildQueryParams(action, extraParams, cbName);
+        script.onerror = () => { if (settled) return; settled = true; clearTimeout(timer); cleanup(); reject(new Error('Ошибка сети при обращении к серверу.')); };
+        script.src = getActiveApiUrl() + '?' + buildQueryParams(action, extraParams, cbName);
         document.head.appendChild(script);
       });
     }
 
     async function callApi(action, extraParams = {}, timeoutMs = 10000) {
+      const isSelfHost = !!(window.CRM_API_CONFIG && window.CRM_API_CONFIG.isSelfHost());
       let json = null;
-      if (!preferJsonp) {
-        try { json = await callApiFetch(action, extraParams, timeoutMs); }
-        catch (e) { preferJsonp = true; }
+      if (isSelfHost) {
+        json = await callApiFetch(action, extraParams, Math.max(timeoutMs, 12000));
+      } else {
+        if (!preferJsonp) {
+          try { json = await callApiFetch(action, extraParams, timeoutMs); }
+          catch (e) { preferJsonp = true; }
+        }
+        if (!json) json = await callApiJsonp(action, extraParams, Math.max(timeoutMs, 15000));
       }
-      if (!json) json = await callApiJsonp(action, extraParams, Math.max(timeoutMs, 15000));
       if (!json || typeof json !== 'object') throw new Error('Сервер вернул пустой ответ.');
       if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
       return json.data;
@@ -1078,7 +1273,7 @@
       return { cls: 'st-service', label: '⚪ Без ИИ' };
     }
 
-    function updateBadges(pendingCount, newFinesCount, blacklistCount, pendingNpdCount) {
+    function updateBadges(pendingCount, newFinesCount, blacklistCount, pendingNpdCount, stockLowCount) {
       const setBadge = (elId, allowed, val) => {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -1090,6 +1285,7 @@
       setBadge('finesBadge', hasPerm('fines'), newFinesCount);
       setBadge('blBadge', hasPerm('blacklist'), blacklistCount);
       setBadge('npdBadge', hasPerm('finance'), pendingNpdCount);
+      setBadge('stockBadge', hasPerm('fleet_view') || hasPerm('service_bot') || hasPerm('finance'), stockLowCount);
 
       const pBanner = document.getElementById('pendingBanner');
       if (hasPerm('moderation') && Number(pendingCount) > 0) {
@@ -1197,6 +1393,8 @@
         { tab: 'osago',      btn: 'tabOsagoBtn',   ok: hasPerm('osago_to_view') },
         { tab: 'to',         btn: 'tabToBtn',      ok: hasPerm('osago_to_view') },
         { tab: 'oil',        btn: 'tabOilBtn',     ok: hasPerm('osago_to_view') },
+        { tab: 'stock',      btn: 'tabStockBtn',   ok: hasPerm('fleet_view') || hasPerm('service_bot') || hasPerm('finance') },
+        { tab: 'service',    btn: 'tabServiceBtn', ok: hasPerm('fleet_view') || hasPerm('osago_to_view') || hasPerm('service_bot') },
         { tab: 'access',     btn: 'tabAccessBtn',  ok: hasPerm('admin_only') }
       ];
       map.forEach(item => {
@@ -1236,12 +1434,14 @@
         document.getElementById('oilBroadcastBar').classList.toggle('hidden', !hasPerm('osago_to_edit'));
 
         const allowedTabs = getAllowedTabs();
-        updateBadges(data.pendingCount || 0, data.newFinesCount || 0, data.blacklistCount || 0, data.pendingNpdCount || 0);
+        updateBadges(data.pendingCount || 0, data.newFinesCount || 0, data.blacklistCount || 0, data.pendingNpdCount || 0, data.stockLowCount || 0);
         initFinanceSelectors();
+        initStage7Selectors();
+        document.getElementById('srvRetroBar').classList.toggle('hidden', !hasPerm('osago_to_edit'));
 
         if (!allowedTabs.length) {
           document.getElementById('noTabsNotice').classList.remove('hidden');
-          ['fleet', 'drivers', 'finance', 'moderation', 'fines', 'blacklist', 'osago', 'to', 'oil', 'access']
+          ['fleet', 'drivers', 'finance', 'moderation', 'fines', 'blacklist', 'osago', 'to', 'oil', 'stock', 'service', 'access']
             .forEach(t => document.getElementById(t + 'Section').classList.add('hidden'));
           return;
         }
@@ -1391,11 +1591,18 @@
           ? `Тариф: <strong>${escapeHtml(fmtUnit(c.dailyRate, '₽'))}/сут</strong> • Депозит: <strong>${escapeHtml(fmtUnit(c.deposit, '₽'))}</strong> • Пробег: <strong>${escapeHtml(fmtKm(c.currentMileage))}</strong>${pcBadge}`
           : `Пробег: <strong>${escapeHtml(fmtKm(c.currentMileage))}</strong>${c.driverName ? ` • 👤 <strong>${escapeHtml(c.driverName)}</strong>` : ''}${pcBadge}`;
 
+        const mkDocChip = (url, icon, lbl) => url
+          ? `<a class="doc-chip ok" href="${escapeHtml(url)}" target="_blank" rel="noopener">${icon} ${lbl} ✓</a>`
+          : `<span class="doc-chip">${icon} ${lbl}</span>`;
+        const docsStripHtml = hasPerm('osago_to_view')
+          ? `<div class="car-docs-strip">${mkDocChip(c.osagoPdfUrl, '🛡️', 'ОСАГО')}${mkDocChip(c.toPdfUrl, '📋', 'ДК')}${mkDocChip(c.stsPdfUrl, '🪪', 'СТС')}${mkDocChip(c.taxiPermitPdfUrl, '🚕', 'Такси')}${c.taxiPermitNumber ? `<span class="doc-chip">№ ${escapeHtml(c.taxiPermitNumber)}${c.taxiPermitExpiry ? ' до ' + escapeHtml(c.taxiPermitExpiry) : ''}</span>` : ''}</div>`
+          : '';
+
         card.innerHTML = `
           <div class="card-top"><span class="plate"><span class="order-num">${item.order}.</span>${escapeHtml(c.plate)}</span><span class="status-pill ${statusClass(c.status)}">${escapeHtml(c.status || '—')}</span></div>
           <div class="model">${escapeHtml(c.model || '')}${c.code ? ' • ' + escapeHtml(c.code) : ''} (${escapeHtml(c.year || '—')} г., ${escapeHtml(c.color || '—')})</div>
           <div class="meta">Кузов: <strong>${escapeHtml(c.frame || '—')}</strong> • СТС: <strong>${escapeHtml(stsDisplay)}</strong><br>${secondMetaLine}</div>
-          ${editHtml}`;
+          ${docsStripHtml}${editHtml}`;
         list.appendChild(card);
 
         const panels = {
@@ -1793,9 +2000,12 @@
         const stayDateVal = d.stayDocDateRu || (d.stayDocDate && d.stayDocDate.includes('-') ? parseExpiryInfo(d.stayDocDate).ru : (d.stayDocDate || ''));
         const stayExpVal = d.stayDocExpiryRu || (d.stayDocExpiry && d.stayDocExpiry.includes('-') ? parseExpiryInfo(d.stayDocExpiry).ru : (d.stayDocExpiry || ''));
         const vuDisp = d.formattedVu || d.vuDetailsRaw || '—';
-        const stayLineHtml = (d.stayDocNum || stayDateVal)
-          ? `<br>📘 ${d.isRvp ? 'РВП' : 'ВНЖ'}: <strong>${escapeHtml(d.stayDocNum || '—')}</strong>${stayDateVal ? ' от ' + escapeHtml(stayDateVal) : ''}${stayExpVal ? ' до ' + escapeHtml(stayExpVal) : ''}`
+        const migLineHtml = d.migrationDocText
+          ? `<br>🛂 Мигр. доки: <strong>${escapeHtml(d.migrationDocText)}</strong>${d.migrationDocExpiry ? ' (срок до <strong>' + escapeHtml(d.migrationDocExpiry) + '</strong>)' : ''}`
           : '';
+        const stayLineHtml = ((d.stayDocNum || stayDateVal)
+          ? `<br>📘 ${d.isRvp ? 'РВП' : 'ВНЖ'}: <strong>${escapeHtml(d.stayDocNum || '—')}</strong>${stayDateVal ? ' от ' + escapeHtml(stayDateVal) : ''}${stayExpVal ? ' до ' + escapeHtml(stayExpVal) : ''}`
+          : '') + migLineHtml;
 
         card.innerHTML = `
           ${isBl ? `<div class="bl-warning-box">🚨 ВОДИТЕЛЬ НАЙДЕН В ЧЁРНОМ СПИСКЕ!<br>${escapeHtml(item.duplicates)}</div>` : ''}
@@ -2017,9 +2227,13 @@
             Сумма: ${sumTxt}<br>
             Водитель: <strong>${escapeHtml(f.driverName || 'Не определён')}</strong> ${f.charged ? '✅ <em>(начислен)</em>' : ''}<br>
             Нарушение: ${escapeHtml(f.violDate || '—')} ${escapeHtml(f.violTime || '')} • ${escapeHtml(f.article || '—')}
+            ${f.discountUntil || f.payDue60 ? `<br>⏱ Скидка 25% до: <strong>${escapeHtml(f.discountUntil || '—')}</strong> • Порог 60 дн.: <strong>${escapeHtml(f.payDue60 || '—')}</strong>` : ''}
+            ${f.paidAt ? `<br>✅ Оплата: <strong>${escapeHtml(f.paidAt)}</strong>` : ''}
+            ${f.sentToDriverAt ? `<br>📨 Отправлен водителю: <strong>${escapeHtml(f.sentToDriverAt)}</strong>` : ''}
             <div class="fine-links">
               ${guUrl ? `<a class="fine-link" href="${escapeHtml(guUrl)}" target="_blank" rel="noopener">🌐 Госуслуги (УИН)</a>` : ''}
               ${f.mailLink ? `<a class="fine-link" href="${escapeHtml(f.mailLink)}" target="_blank" rel="noopener">📧 Письмо в Gmail</a>` : ''}
+              <button type="button" class="btn-mini js-fn-wa-copy">📋 Текст WA</button>
             </div>
           </div>
           <div class="actions">
@@ -2047,6 +2261,23 @@
         if (f.driverRow) drvSel.value = String(f.driverRow);
         const copyUinBtn = card.querySelector('.js-fn-copy-uin');
         if (copyUinBtn) copyUinBtn.addEventListener('click', async () => { if (await copyToClipboard(f.uin)) { copyUinBtn.textContent = '✅'; setTimeout(() => { copyUinBtn.textContent = '📋'; }, 1500); } });
+        const copyWaBtn = card.querySelector('.js-fn-wa-copy');
+        if (copyWaBtn) copyWaBtn.addEventListener('click', async () => {
+          const waMsg = [
+            `Здравствуйте${f.driverName ? ', ' + f.driverName : ''}!`,
+            `По авто ${f.plate || '—'} пришёл штраф ГИБДД от ${f.violDate || f.decDate || '—'}${f.violTime ? ' в ' + f.violTime : ''}.`,
+            f.article ? `Статья: ${f.article}` : '',
+            f.amount > 0 ? `Сумма: ${fmtMoney(f.amount)} ₽${f.discountAmount > 0 && f.discountAmount < f.amount ? ` (со скидкой 25%: ${fmtMoney(f.discountAmount)} ₽ до ${f.discountUntil || '—'})` : ''}` : '',
+            f.payDue60 ? `Крайний срок оплаты (60 дн.): ${f.payDue60}` : '',
+            `УИН: ${f.uin || '—'}`,
+            guUrl ? `Оплатить: ${guUrl}` : '',
+            'После оплаты пришлите, пожалуйста, чек.'
+          ].filter(Boolean).join('\n');
+          if (await copyToClipboard(waMsg)) {
+            const oldW = copyWaBtn.textContent; copyWaBtn.textContent = '✅ Скопировано';
+            setTimeout(() => { copyWaBtn.textContent = oldW; }, 1600);
+          } else notifyUser(waMsg);
+        });
 
         const panel = card.querySelector('.js-fn-panel');
         card.querySelector('.js-fn-edit-toggle').addEventListener('click', () => panel.classList.toggle('hidden'));
@@ -2845,7 +3076,7 @@
     function switchTab(tab) {
       clearError(); currentTab = tab;
       document.querySelectorAll('#navTabs .tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
-      ['fleet', 'drivers', 'finance', 'moderation', 'fines', 'blacklist', 'osago', 'to', 'oil', 'access']
+      ['fleet', 'drivers', 'finance', 'moderation', 'fines', 'blacklist', 'osago', 'to', 'oil', 'stock', 'service', 'access']
         .forEach(t => document.getElementById(t + 'Section').classList.toggle('hidden', tab !== t));
       if (tab === 'drivers') loadDrivers();
       if (tab === 'finance') loadFinance();
@@ -2855,6 +3086,8 @@
       if (tab === 'osago') { renderOsago(); loadOsagoSummary(); }
       if (tab === 'to') renderTo();
       if (tab === 'oil') renderOil();
+      if (tab === 'stock') loadStockSummary();
+      if (tab === 'service') loadServiceLog();
       if (tab === 'access') loadAccessUsers();
     }
 
@@ -2961,9 +3194,17 @@
           </div>`;
 
           if (canManage) {
+            const portalButtonsHtml = !isReturned
+              ? `<div class="driver-portal-bar">
+                  <button type="button" class="btn-save btn-mini js-drv-pack6">📦 6 PDF в бот</button>
+                  <button type="button" class="btn-copy btn-mini js-drv-portal-copy">🔗 Ссылка docs.html</button>
+                  ${d.portalUrl ? `<a class="btn-oil-done btn-mini" href="${escapeHtml(d.portalUrl)}" target="_blank" rel="noopener">🌐 Кабинет</a>` : ''}
+                </div>`
+              : '';
             editBlocksHtml += `
+              ${portalButtonsHtml}
               <div class="actions" style="margin-top:6px;">
-                <button class="btn-tg js-files-toggle" style="width:100%;">📁 Файлы: Договор • Фото • Акты</button>
+                <button class="btn-tg js-files-toggle" style="width:100%;">📁 Файлы: Договор${d.contractPdfUrl ? ' ✓' : ''} • Фото • Акты${d.actPdfUrl ? ' ✓' : ''}</button>
               </div>
               <div class="expand-panel hidden js-files-panel"></div>`;
           }
@@ -3082,6 +3323,10 @@
             card.querySelector('.js-msg-toggle').addEventListener('click', () => toggleOnly('msg'));
             card.querySelector('.js-docs-toggle').addEventListener('click', () => toggleOnly('docs'));
             card.querySelector('.js-files-toggle').addEventListener('click', () => { if (toggleOnly('files')) loadDriverDossier(d, panels.files); });
+            const p6Btn = card.querySelector('.js-drv-pack6');
+            if (p6Btn) p6Btn.addEventListener('click', () => sendDriverPack6Now(d, p6Btn));
+            const pLinkBtn = card.querySelector('.js-drv-portal-copy');
+            if (pLinkBtn) pLinkBtn.addEventListener('click', () => copyOrFetchDriverPortalLink(d, pLinkBtn));
 
             const debtInp = card.querySelector('#' + dp + 'debt'), finesInp = card.querySelector('#' + dp + 'fines'), noteInp = card.querySelector('#' + dp + 'note');
             const dSave = card.querySelector('.js-debt-save'), dClr = card.querySelector('.js-debt-clear');
@@ -3620,7 +3865,466 @@
       }
     }
 
-    window.onload = loadInitial;
+
+    /* ==================== ЭТАП 7: 6 PDF ВОДИТЕЛЮ, СКЛАД, СЕРВИСНАЯ КНИЖКА, PWA И СЕРВЕР ==================== */
+
+    function initStage7Selectors() {
+      const todayIso = todayIsoLocal();
+      const inDate = document.getElementById('stk_in_date');
+      if (inDate && !inDate.value) inDate.value = todayIso;
+
+      const outPlate = document.getElementById('stk_out_plate');
+      if (outPlate) {
+        const prev = outPlate.value;
+        outPlate.innerHTML = allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('') +
+          '<option value="ОБЩИЕ">ОБЩИЕ (без привязки к авто)</option>';
+        if (prev) outPlate.value = prev;
+      }
+
+      const srvCar = document.getElementById('srvCarFilter');
+      if (srvCar) {
+        const prevSrv = srvCar.value;
+        srvCar.innerHTML = '<option value="">Все автомобили</option>' +
+          allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('') +
+          '<option value="ОБЩИЕ">ОБЩИЕ (чеки без авто)</option>';
+        if (prevSrv) srvCar.value = prevSrv;
+      }
+    }
+
+    async function sendDriverPack6Now(driver, btn) {
+      if (!(await askConfirm(`Отправить пакет из 6 PDF (ОСАГО, ДК, СТС, Такси, Договор, Акт) водителю ${driver.name} (${driver.plate}) в бот?`))) return;
+      const old = btn.textContent; btn.textContent = 'Отправка...'; btn.disabled = true;
+      try {
+        const res = await callApi('sendDriverDocsPackage', { row: driver.row }, 45000);
+        if (res && res.deliveredViaBot) {
+          notifyUser(`✅ Отправлено водителю ${res.driverName}: ${res.sent || 0} из 6 PDF!${res.missing && res.missing.length ? '\n⚪ Не загружены: ' + res.missing.join(', ') : ''}`);
+        } else if (res && res.portalUrl) {
+          await copyToClipboard(res.portalUrl);
+          notifyUser('📱 У водителя не подключён бот.\nСсылка на веб-кабинет docs.html скопирована в буфер — отправьте её в WhatsApp!');
+        }
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function copyOrFetchDriverPortalLink(driver, btn) {
+      const old = btn.textContent; btn.textContent = '...'; btn.disabled = true;
+      try {
+        let url = driver.portalUrl || '';
+        if (!url) {
+          const res = await callApi('getDriverDocsLink', { row: driver.row }, 15000);
+          url = (res && res.portalUrl) || '';
+          if (url) driver.portalUrl = url;
+        }
+        if (!url) throw new Error('Не удалось получить ссылку кабинета (возможно, статус «Сдал»).');
+        const waText = `Здравствуйте, ${driver.name}!\nВаш кабинет документов по авто ${driver.plate || ''} (ОСАГО, ДК, СТС, такси, договор, акт, штрафы, фотоконтроль):\n${url}\nОткрывается в любом браузере без Telegram и без Google-аккаунта.`;
+        if (await copyToClipboard(waText)) {
+          btn.textContent = '✅ Скопировано!';
+          notifyUser('🔗 Текст со ссылкой docs.html скопирован — можно сразу вставить в WhatsApp!');
+          setTimeout(() => { btn.textContent = old; }, 1800);
+        } else {
+          notifyUser(url);
+        }
+      } catch (err) { showError(err); btn.textContent = old; }
+      finally { btn.disabled = false; }
+    }
+
+    function toggleStockForm(which) {
+      const map = { in: 'stockInForm', out: 'stockOutForm', new: 'stockNewForm' };
+      Object.keys(map).forEach(k => {
+        const el = document.getElementById(map[k]);
+        if (!el) return;
+        if (k === which) el.classList.toggle('hidden');
+        else el.classList.add('hidden');
+      });
+    }
+
+    function filterStock(filter, btn) {
+      currentStockFilter = filter;
+      document.querySelectorAll('#stockSection .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderStock();
+    }
+
+    async function loadStockSummary() {
+      clearError();
+      document.getElementById('stockList').innerHTML = '<div class="msg">Загрузка остатков склада...</div>';
+      try {
+        stockSummaryData = await callApi('stockSummary', {}, 20000);
+        populateStockFormSelects();
+        renderStock();
+      } catch (err) { showError(err); }
+    }
+
+    function populateStockFormSelects() {
+      const items = (stockSummaryData && stockSummaryData.items) || [];
+      const inSel = document.getElementById('stk_in_sku');
+      const outSel = document.getElementById('stk_out_sku');
+      if (inSel) {
+        inSel.innerHTML = items.length
+          ? items.map(it => `<option value="${escapeHtml(it.sku)}">${escapeHtml(it.name)} (${it.qty} ${escapeHtml(it.unit)})</option>`).join('')
+          : '<option value="">Сначала добавьте позицию (🆕)</option>';
+      }
+      if (outSel) {
+        const avail = items.filter(it => Number(it.qty) > 0);
+        outSel.innerHTML = avail.length
+          ? avail.map(it => `<option value="${escapeHtml(it.sku)}">${escapeHtml(it.name)} — в наличии ${it.qty} ${escapeHtml(it.unit)}</option>`).join('')
+          : '<option value="">Нет позиций в наличии</option>';
+      }
+    }
+
+    function renderStock() {
+      const sumBox = document.getElementById('stockSummaryBox');
+      const list = document.getElementById('stockList');
+      const movesBox = document.getElementById('stockMovesBox');
+      if (!stockSummaryData) return;
+
+      const t = stockSummaryData.totals || {};
+      const items = stockSummaryData.items || [];
+      const moves = stockSummaryData.recentMoves || [];
+
+      sumBox.innerHTML = `
+        <div class="fin-grid">
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">📦 Позиций / Оценка</div>
+            <div class="fin-kpi-val">${t.itemsCount || 0} шт.</div>
+            <div class="fin-kpi-sub">На сумму: <strong>${fmtMoney(t.totalValue)} ₽</strong></div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">🟡 Мало / 🔴 Нет</div>
+            <div class="fin-kpi-val" style="color:${(t.lowCount + t.outCount) > 0 ? '#d97706' : '#16a34a'};">${t.lowCount || 0} / ${t.outCount || 0}</div>
+            <div class="fin-kpi-sub">К закупке: <strong>${(t.lowCount || 0) + (t.outCount || 0)}</strong></div>
+          </div>
+        </div>`;
+
+      const q = String((document.getElementById('stockSearch') || {}).value || '').trim().toLowerCase();
+      const filtered = items.filter(it => {
+        if (currentStockFilter === 'low' && it.statusCode !== 'low' && it.statusCode !== 'out') return false;
+        if (currentStockFilter === 'oil' && it.category !== 'Масла и жидкости') return false;
+        if (currentStockFilter === 'filters' && it.category !== 'Фильтры') return false;
+        if (currentStockFilter === 'other' && (it.category === 'Масла и жидкости' || it.category === 'Фильтры')) return false;
+        if (q && ![it.sku, it.name, it.category, it.note].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="msg">Позиций по фильтру не найдено.</div>';
+      } else {
+        list.innerHTML = filtered.map(it => {
+          const stCls = it.statusCode === 'out' ? 'st-rented' : (it.statusCode === 'low' ? 'st-booked' : 'st-free');
+          const stLbl = it.statusCode === 'out' ? '🔴 Нет (0)' : (it.statusCode === 'low' ? `🟡 Мало (мин. ${it.minQty})` : '🟢 В наличии');
+          return `
+            <div class="card">
+              <div class="card-top">
+                <span class="plate" style="font-size:15px;">${escapeHtml(it.name)}</span>
+                <span class="status-pill ${stCls}">${stLbl}</span>
+              </div>
+              <div class="meta" style="margin-bottom:6px;">
+                <code>${escapeHtml(it.sku)}</code> • ${escapeHtml(it.category)}<br>
+                Остаток: <strong>${it.qty} ${escapeHtml(it.unit)}</strong> • Ср. цена: <strong>${fmtMoney(it.avgPrice)} ₽/${escapeHtml(it.unit)}</strong> • Стоимость: <strong>${fmtMoney(it.totalValue)} ₽</strong>
+                ${it.note ? `<br>📝 ${escapeHtml(it.note)}` : ''}
+              </div>
+              <div class="actions" style="margin-top:4px;">
+                <button class="btn-oil-done btn-mini" style="flex:1;" onclick="quickOpenStockForm('in','${escapeHtml(it.sku)}')">➕ Положить</button>
+                <button class="btn-warn btn-mini" style="flex:1;" ${Number(it.qty) <= 0 ? 'disabled' : ''} onclick="quickOpenStockForm('out','${escapeHtml(it.sku)}')">➖ Взять</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      movesBox.innerHTML = moves.length
+        ? `<div class="card">
+            <div class="card-top" style="margin-bottom:0;cursor:pointer;" onclick="document.getElementById('stockMovesListWrap').classList.toggle('hidden')">
+              <span style="font-weight:700;font-size:13.5px;">📜 Последние движения склада (${moves.length})</span>
+              <span style="font-size:12px;color:var(--btn);font-weight:600;">Показать / скрыть ▾</span>
+            </div>
+            <div id="stockMovesListWrap" class="hidden" style="margin-top:8px;">
+              ${moves.slice(0, 20).map(m => `
+                <div class="fin-row">
+                  <div class="fin-row-left">
+                    <strong>${escapeHtml(m.type)}</strong> ${escapeHtml(m.name)} (${m.qty} ${escapeHtml(m.unit)})
+                    <div class="fin-row-sub">${escapeHtml(m.dateTime)}${m.plate && m.plate !== 'СКЛАД' ? ` • 🚗 ${escapeHtml(m.plate)}` : ''}${m.mileage ? ` • ${fmtKm(m.mileage)}` : ''} • ${escapeHtml(m.actor)}</div>
+                  </div>
+                  <div class="fin-row-right">${m.totalSum > 0 ? fmtMoney(m.totalSum) + ' ₽' : '—'}</div>
+                </div>`).join('')}
+            </div>
+          </div>`
+        : '';
+    }
+
+    function quickOpenStockForm(mode, sku) {
+      toggleStockForm(mode);
+      const sel = document.getElementById(mode === 'in' ? 'stk_in_sku' : 'stk_out_sku');
+      if (sel) sel.value = sku;
+      const formEl = document.getElementById(mode === 'in' ? 'stockInForm' : 'stockOutForm');
+      if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function submitStockIn(btn) {
+      const sku = document.getElementById('stk_in_sku').value;
+      const qty = cleanNumStr(document.getElementById('stk_in_qty').value);
+      const totalSum = cleanNumStr(document.getElementById('stk_in_sum').value);
+      const date = document.getElementById('stk_in_date').value;
+      const comment = document.getElementById('stk_in_note').value.trim();
+      const recordExpense = document.getElementById('stk_in_exp').checked;
+      if (!sku) return notifyUser('Выберите позицию склада.');
+      if (!qty || Number(qty) <= 0) return notifyUser('Укажите количество больше 0.');
+      const old = btn.textContent; btn.textContent = 'Проводим...'; btn.disabled = true;
+      try {
+        const res = await callApi('stockAdd', { sku, qty, totalSum: totalSum || '0', date, comment, recordExpense: recordExpense ? 'true' : 'false' }, 20000);
+        document.getElementById('stk_in_qty').value = '';
+        document.getElementById('stk_in_sum').value = '';
+        document.getElementById('stk_in_note').value = '';
+        document.getElementById('stockInForm').classList.add('hidden');
+        notifyUser(`✅ Положено на склад!${res && res.recordedInExpenses ? ' Записано в Расходы.' : ' (без дубля в Расходах)'}`);
+        await loadStockSummary();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function submitStockOut(btn) {
+      const sku = document.getElementById('stk_out_sku').value;
+      const qty = cleanNumStr(document.getElementById('stk_out_qty').value);
+      const plate = document.getElementById('stk_out_plate').value;
+      const mileage = cleanNumStr(document.getElementById('stk_out_km').value);
+      const comment = document.getElementById('stk_out_note').value.trim();
+      if (!sku) return notifyUser('Выберите позицию в наличии.');
+      if (!qty || Number(qty) <= 0) return notifyUser('Укажите количество больше 0.');
+      const old = btn.textContent; btn.textContent = 'Списываем...'; btn.disabled = true;
+      try {
+        const res = await callApi('stockTake', { sku, qty, plate, mileage, comment }, 20000);
+        document.getElementById('stk_out_km').value = '';
+        document.getElementById('stk_out_note').value = '';
+        document.getElementById('stockOutForm').classList.add('hidden');
+        notifyUser(`✅ Списано на ${plate} (без дубля расходов)!${res && res.serviceLogEntryId ? '\n📖 Продублировано в Сервисную книжку (' + res.serviceLogEntryId + ').' : ''}`);
+        await loadStockSummary();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function submitStockNewItem(btn) {
+      const name = document.getElementById('stk_new_name').value.trim();
+      const category = document.getElementById('stk_new_cat').value;
+      const unit = document.getElementById('stk_new_unit').value;
+      const minQty = cleanNumStr(document.getElementById('stk_new_min').value);
+      const note = document.getElementById('stk_new_note').value.trim();
+      if (!name) return notifyUser('Введите наименование позиции.');
+      const old = btn.textContent; btn.textContent = 'Добавляем...'; btn.disabled = true;
+      try {
+        await callApi('stockSaveItem', { name, category, unit, minQty: minQty || '0', note }, 15000);
+        document.getElementById('stk_new_name').value = '';
+        document.getElementById('stk_new_note').value = '';
+        document.getElementById('stockNewForm').classList.add('hidden');
+        notifyUser(`✅ Позиция «${name}» добавлена в каталог склада!`);
+        await loadStockSummary();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function loadServiceLog() {
+      clearError();
+      const list = document.getElementById('serviceLogList');
+      list.innerHTML = '<div class="msg">Загрузка Сервисной книжки...</div>';
+      try {
+        const plate = (document.getElementById('srvCarFilter') || {}).value || '';
+        serviceLogData = await callApi('serviceLog', { plate, limit: '80' }, 20000);
+        renderServiceLog();
+      } catch (err) { showError(err); }
+    }
+
+    function renderServiceLog() {
+      const list = document.getElementById('serviceLogList');
+      const totBox = document.getElementById('serviceTotalsBox');
+      if (!serviceLogData) return;
+
+      const t = serviceLogData.totals || {};
+      const srcFilter = (document.getElementById('srvSourceFilter') || {}).value || 'all';
+      const items = (serviceLogData.items || []).filter(it => {
+        if (srcFilter === 'all') return true;
+        if (srcFilter === 'Бот') return String(it.source || '').toLowerCase().startsWith('бот');
+        return String(it.source || '') === srcFilter;
+      });
+
+      totBox.innerHTML = `
+        <div class="fin-grid">
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">🧾 По чекам / СТО</div>
+            <div class="fin-kpi-val amt-bad">${fmtMoney(t.receiptsSum)} ₽</div>
+            <div class="fin-kpi-sub">Записей: ${items.length}</div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">📦 Себестоимость со склада</div>
+            <div class="fin-kpi-val">${fmtMoney(t.stockCostSum)} ₽</div>
+            <div class="fin-kpi-sub">Без дубля в Расходах</div>
+          </div>
+        </div>`;
+
+      if (!items.length) {
+        list.innerHTML = '<div class="msg">Записей в Сервисной книжке по выбранному фильтру пока нет.</div>';
+        return;
+      }
+
+      list.innerHTML = items.map(it => {
+        const src = String(it.source || 'Бот');
+        const srcCls = src === 'Склад' ? 'src-stock' : (src === 'Ретро-разбор' ? 'src-retro' : (src === 'Импорт архива' ? 'src-import' : ''));
+        const oilTags = [];
+        if (it.engineOil && it.engineOil !== '—') oilTags.push(`🛢️ ДВС: ${escapeHtml(it.engineOil)}`);
+        if (it.atfOil && it.atfOil !== '—') oilTags.push(`⚙️ АКПП: ${escapeHtml(it.atfOil)}`);
+
+        const urls = String(it.filesRaw || '').match(/https?:\/\/[^\s,;]+/g) || [];
+        const linksHtml = urls.length
+          ? `<div class="fine-links">${urls.slice(0, 4).map((u, i) => `<a class="fine-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">📎 Файл ${i + 1}</a>`).join('')}</div>`
+          : '';
+
+        const detailLines = [];
+        if (it.oilSpec) detailLines.push(`🧴 <strong>Масло:</strong> ${escapeHtml(it.oilSpec)}`);
+        if (it.itemsDetailed) detailLines.push(`📋 <strong>Позиции / цены:</strong> ${escapeHtml(it.itemsDetailed)}`);
+        if (it.stoOrder) {
+          const stoParts = String(it.stoOrder).split('|').map(x => x.trim());
+          const stoLink = stoParts.find(x => /^https?:\/\//i.test(x));
+          const stoText = stoParts.filter(x => !/^https?:\/\//i.test(x)).join(' ');
+          detailLines.push(`🛠️ <strong>Заказ-наряд:</strong> ${escapeHtml(stoText || 'Документ СТО')}${stoLink ? ` • <a href="${escapeHtml(stoLink)}" target="_blank" rel="noopener" style="color:var(--btn);font-weight:600;">Открыть</a>` : ''}`);
+        }
+
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="plate" style="font-size:15px;">${escapeHtml(it.plate || 'ОБЩИЕ')} <span style="font-weight:500;color:var(--hint);font-size:12.5px;">• ${escapeHtml(it.dateRu)}</span></span>
+              <span class="src-badge ${srcCls}">${escapeHtml(src)}</span>
+            </div>
+            <div class="model">${escapeHtml(it.works || '—')}</div>
+            <div class="meta" style="margin-bottom:4px;">
+              ${it.mileage ? `🛣️ <strong>${fmtKm(it.mileage)}</strong> • ` : ''}
+              ${it.amount > 0 ? `💰 <strong>${fmtMoney(it.amount)} ₽</strong> • ` : ''}
+              👤 ${escapeHtml(it.actor || '—')}
+              ${oilTags.length ? `<br>${oilTags.join(' • ')}` : ''}
+            </div>
+            ${detailLines.length ? `<div class="srv-detail-box">${detailLines.join('<br>')}</div>` : ''}
+            ${linksHtml}
+          </div>`;
+      }).join('');
+    }
+
+    async function runRetroServiceReceiptsNow(btn) {
+      if (!(await askConfirm('Запустить порцию ИИ-разбора старых чеков в «Сервисной книжке» (до 6 файлов за проход, без дубля расходов)?'))) return;
+      const old = btn.textContent; btn.textContent = 'ИИ разбирает старые чеки...'; btn.disabled = true;
+      try {
+        const res = await callApi('retroServiceReceipts', { limit: '6' }, 60000);
+        notifyUser(
+          `🤖 Ретро-разбор выполнен!\n` +
+          `• Обновлено строк M..P: ${res.updatedRows || 0}\n` +
+          `• Добавлено из папки чеков: ${res.addedFromDrive || 0}\n` +
+          `• Осталось в очереди: ${res.remaining || 0}`
+        );
+        await loadServiceLog();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    function updateBackendPillUi() {
+      const pill = document.getElementById('backendPill');
+      if (!pill || !window.CRM_API_CONFIG) return;
+      const isSh = window.CRM_API_CONFIG.isSelfHost();
+      pill.textContent = isSh ? '🏠 WG/PG' : '☁️ GAS';
+      pill.classList.toggle('selfhost', isSh);
+    }
+
+    function onServerModeChange() {
+      const mode = document.getElementById('srv_mode_sel').value;
+      const isSh = mode === 'selfhost';
+      document.getElementById('srv_gas_pwa_wrap').classList.toggle('hidden', isSh);
+      document.getElementById('srv_sh_url_wrap').classList.toggle('hidden', !isSh);
+      document.getElementById('srv_sh_tok_wrap').classList.toggle('hidden', !isSh);
+    }
+
+    function openServerModal() {
+      if (!window.CRM_API_CONFIG) return;
+      const st = window.CRM_API_CONFIG.getState();
+      document.getElementById('srv_mode_sel').value = st.mode;
+      document.getElementById('srv_pwa_tok').value = st.pwaToken || '';
+      document.getElementById('srv_sh_url').value = st.selfhostUrl || '';
+      document.getElementById('srv_sh_tok').value = st.selfhostToken || '';
+      document.getElementById('srvPingResult').classList.add('hidden');
+      onServerModeChange();
+      document.getElementById('serverModal').classList.remove('hidden');
+    }
+
+    function closeServerModal() {
+      document.getElementById('serverModal').classList.add('hidden');
+    }
+
+    async function testBackendPing(btn) {
+      const mode = document.getElementById('srv_mode_sel').value;
+      const shUrl = document.getElementById('srv_sh_url').value.trim();
+      const shTok = document.getElementById('srv_sh_tok').value.trim();
+      const box = document.getElementById('srvPingResult');
+      box.className = 'ping-box'; box.textContent = 'Проверяем связь...'; box.classList.remove('hidden');
+      btn.disabled = true;
+      try {
+        const res = await window.CRM_API_CONFIG.ping(mode, shUrl, shTok);
+        box.className = 'ping-box ok';
+        box.textContent = `✅ Связь ОК! Бэкенд: ${res.backend} (${res.version}) • задержка ${res.latencyMs} мс`;
+      } catch (err) {
+        box.className = 'ping-box err';
+        box.textContent = `❌ Нет связи: ${err && err.message ? err.message : err}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function saveServerSettings() {
+      if (!window.CRM_API_CONFIG) return;
+      const mode = document.getElementById('srv_mode_sel').value;
+      const selfhostUrl = document.getElementById('srv_sh_url').value.trim();
+      const selfhostToken = document.getElementById('srv_sh_tok').value.trim();
+      const pwaToken = document.getElementById('srv_pwa_tok').value.trim();
+      if (mode === 'selfhost' && !/^https?:\/\//i.test(selfhostUrl)) {
+        return notifyUser('Укажите корректный URL домашнего сервера (начинается с http:// или https://).');
+      }
+      window.CRM_API_CONFIG.saveState({ mode, selfhostUrl, selfhostToken, pwaToken });
+      preferJsonp = false;
+      updateBackendPillUi();
+      closeServerModal();
+      notifyUser(mode === 'selfhost' ? '🏠 Переключено на домашний сервер (WireGuard)!' : '☁️ Переключено на Google Apps Script!');
+      loadInitial();
+    }
+
+    function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        deferredPwaPrompt.userChoice.then(() => { deferredPwaPrompt = null; }).catch(() => {});
+        return;
+      }
+      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      notifyUser(
+        isIos
+          ? '📲 На iPhone: откройте эту страницу в Safari → нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) → «На экран Домой».'
+          : '📲 В браузере Chrome / Edge: откройте меню «⋮» в правом верхнем углу → «Установить приложение» / «Добавить на главный экран».'
+      );
+    }
+
+    function initPwaAndNetwork() {
+      updateBackendPillUi();
+      const updateNet = () => {
+        const b = document.getElementById('offlineBanner');
+        if (b) b.classList.toggle('hidden', navigator.onLine !== false);
+      };
+      window.addEventListener('online', updateNet);
+      window.addEventListener('offline', updateNet);
+      updateNet();
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        const btn = document.getElementById('btnPwaInstall');
+        if (btn) btn.textContent = '📲 Установить Автопарк CRM на телефон';
+      });
+
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    }
+
+    window.onload = () => { initPwaAndNetwork(); loadInitial(); };
   </script>
 </body>
 </html>
