@@ -110,6 +110,25 @@
     }
     .btn-submit:disabled { opacity: 0.65; cursor: not-allowed; }
 
+    .btn-ocr {
+      -webkit-appearance: none; appearance: none; width: 100%; padding: 12px 14px;
+      margin-top: 10px; border: none; border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5); color: #ffffff;
+      font-size: 14.5px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    }
+    .btn-ocr:disabled { opacity: 0.65; cursor: not-allowed; }
+    .ocr-status {
+      margin-top: 9px; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45;
+      background: #e0f2fe; color: #075985; border: 1px solid #38bdf8;
+    }
+    .ocr-status.ok { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    .ocr-status.err { background: #fee2e2; color: #991b1b; border-color: #ef4444; }
+    .link-btn {
+      background: none; border: none; color: var(--btn); font-size: 12.5px;
+      font-weight: 600; cursor: pointer; text-decoration: underline; padding: 2px 0;
+    }
+
     .err-banner {
       background: #fee2e2; color: #991b1b; border: 1px solid #ef4444;
       border-radius: 11px; padding: 11px 12px; margin-bottom: 12px;
@@ -156,9 +175,58 @@
     </div>
 
     <form id="driverForm" novalidate>
-      <!-- 1. Личные данные и статус в РФ -->
+      <!-- 1. Фото документов + ИИ-автозаполнение -->
       <div class="card">
-        <div class="sec-title">1. Личные данные и гражданство</div>
+        <div class="sec-title">1. Сначала загрузите фото документов — ИИ заполнит анкету сам</div>
+        <div class="hint" style="margin-top:0;margin-bottom:10px;">Прикрепите чёткие фото без бликов и нажмите синюю кнопку — поля ниже заполнятся автоматически.</div>
+
+        <div class="field">
+          <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpVu').click()">📷 Загрузить фото ВУ</button>
+            <input type="file" id="inpVu" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsVu"></div>
+          </div>
+        </div>
+
+        <div class="field" id="passPhotosField">
+          <label id="passPhotosLbl">🛂 Фото паспорта (+ нотариальный перевод / патент при наличии, до 4 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpPass').click()">📷 Загрузить фото паспорта</button>
+            <input type="file" id="inpPass" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsPass"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>🏠 Фото прописки / регистрации в РФ (+ мигр. карта при наличии, до 4 фото) <span class="req">*</span></label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpReg').click()">📷 Загрузить фото регистрации</button>
+            <input type="file" id="inpReg" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsReg"></div>
+          </div>
+        </div>
+
+        <div class="field" id="stayToggleWrap" style="margin-bottom:6px;">
+          <button type="button" class="link-btn" onclick="document.getElementById('stayPhotosField').classList.toggle('hidden')">📘 Есть ВНЖ или РВП? Прикрепить фото</button>
+        </div>
+
+        <div class="field hidden" id="stayPhotosField">
+          <label id="stayPhotosLbl">📘 Фото ВНЖ / РВП (разворот с фото + регистрация)</label>
+          <div class="upload-box">
+            <button type="button" class="upload-btn" onclick="document.getElementById('inpStay').click()">📷 Загрузить фото ВНЖ / РВП</button>
+            <input type="file" id="inpStay" class="upload-input" accept="image/*" multiple>
+            <div class="thumbs" id="thumbsStay"></div>
+          </div>
+        </div>
+
+        <button type="button" id="ocrAutoFillBtn" class="btn-ocr" onclick="runAiAutoFillFromPhotos()">🪄 Распознать фото и заполнить анкету</button>
+        <div id="ocrStatusBox" class="ocr-status hidden"></div>
+      </div>
+
+      <!-- 2. Личные данные и статус в РФ -->
+      <div class="card">
+        <div class="sec-title">2. Личные данные и гражданство</div>
 
         <div class="field">
           <label for="fio">ФИО полностью (как в паспорте / ВНЖ) <span class="req">*</span></label>
@@ -220,7 +288,7 @@
 
       <!-- 2. Паспорт и адреса -->
       <div class="card">
-        <div class="sec-title">2. Паспорт и адрес проживания</div>
+        <div class="sec-title">3. Паспорт и адрес проживания</div>
 
         <div class="field" id="passportNumField">
           <label for="passportNum" id="passportNumLbl">Паспорт (серия и номер) <span class="req">*</span></label>
@@ -253,7 +321,7 @@
 
       <!-- 3. Водительское удостоверение (раздельные поля) -->
       <div class="card">
-        <div class="sec-title">3. Водительское удостоверение (ВУ)</div>
+        <div class="sec-title">4. Водительское удостоверение (ВУ)</div>
 
         <div class="field">
           <label for="vuNumber">Серия и номер ВУ <span class="req">*</span></label>
@@ -277,7 +345,7 @@
 
       <!-- 4. Автомобиль и срок -->
       <div class="card">
-        <div class="sec-title">4. Автомобиль и срок аренды</div>
+        <div class="sec-title">5. Автомобиль и срок аренды</div>
 
         <div class="field">
           <label for="carSelection">Выберите автомобиль <span class="req">*</span></label>
@@ -301,46 +369,7 @@
         </div>
       </div>
 
-      <!-- 5. Фото документов -->
-      <div class="card">
-        <div class="sec-title">5. Фотографии документов (чётко, без бликов)</div>
 
-        <div class="field">
-          <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpVu').click()">📷 Загрузить фото ВУ</button>
-            <input type="file" id="inpVu" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsVu"></div>
-          </div>
-        </div>
-
-        <div class="field" id="passPhotosField">
-          <label id="passPhotosLbl">🛂 Фото паспорта (главный разворот, 1–2 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpPass').click()">📷 Загрузить фото паспорта</button>
-            <input type="file" id="inpPass" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsPass"></div>
-          </div>
-        </div>
-
-        <div class="field hidden" id="stayPhotosField">
-          <label id="stayPhotosLbl">📘 Фото ВНЖ (разворот с фото + регистрация) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpStay').click()">📷 Загрузить фото ВНЖ / РВП</button>
-            <input type="file" id="inpStay" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsStay"></div>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>🏠 Фото прописки / регистрации в РФ (1–2 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpReg').click()">📷 Загрузить фото регистрации</button>
-            <input type="file" id="inpReg" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsReg"></div>
-          </div>
-        </div>
-      </div>
 
       <!-- 6. Согласие и отправка -->
       <div class="card">
@@ -365,7 +394,7 @@
   </div>
 
   <script>
-    const API_URL = 'ВСТАВЬТЕ_URL_НОВОГО_РАЗВЕРТЫВАНИЯ_EXEC'; // <-- ВСТАВЬТЕ URL /exec ИЗ ТЕСТОВОЙ КОПИИ
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyCrSG7THfyEDdmXpjdiqqNBHYRejSTGyaehTuZvdikw_84A3bVpj2x8FDRLo4VEG8J/exec';
     const BOT_USERNAME = 'Autopark_krsk_bot';
     const LBG_LABEL = 'Лицо без гражданства (ВНЖ ЛБГ)';
     const urlParams = new URLSearchParams(window.location.search);
@@ -517,7 +546,7 @@
       const showStayDoc = isVnj || isRvp;
 
       stayDocBox.classList.toggle('hidden', !showStayDoc);
-      stayPhotosField.classList.toggle('hidden', !showStayDoc);
+      if (showStayDoc) stayPhotosField.classList.remove('hidden'); else if (!photoStore.stay.length) stayPhotosField.classList.add('hidden');
 
       if (isVnj) {
         document.getElementById('stayDocNumLbl').innerHTML = 'Серия и номер ВНЖ <span class="req">*</span>';
@@ -648,9 +677,9 @@
     }
 
     bindPhotoInput('inpVu', 'vu', 'thumbsVu', 3);
-    bindPhotoInput('inpPass', 'pass', 'thumbsPass', 3);
-    bindPhotoInput('inpStay', 'stay', 'thumbsStay', 3);
-    bindPhotoInput('inpReg', 'reg', 'thumbsReg', 3);
+    bindPhotoInput('inpPass', 'pass', 'thumbsPass', 4);
+    bindPhotoInput('inpStay', 'stay', 'thumbsStay', 4);
+    bindPhotoInput('inpReg', 'reg', 'thumbsReg', 4);
 
     function formatDateRu(iso) {
       if (!iso) return '';
@@ -661,6 +690,143 @@
     function normalizePhoneLast10(raw) {
       const d = String(raw || '').replace(/\D/g, '');
       return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    async function pollWebFormOcr(ocrId, maxWaitMs) {
+      const started = Date.now();
+      while (Date.now() - started < maxWaitMs) {
+        await new Promise(r => setTimeout(r, 2200));
+        try {
+          const check = await jsonpGet({ action: 'checkWebFormOcr', ocrId }, 12000);
+          if (check && check.ok && check.data && check.data.found) {
+            return check.data.result || null;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function applyOcrFieldsToForm(f) {
+      if (!f || typeof f !== 'object') return 0;
+      let count = 0;
+      const setVal = (id, val) => {
+        const v = String(val || '').trim();
+        if (!v) return;
+        const el = document.getElementById(id);
+        if (el) { el.value = v; count++; }
+      };
+
+      if (f.citizenship) {
+        const citSel = document.getElementById('citizenship');
+        if (citSel && Array.from(citSel.options).some(o => o.value === f.citizenship)) {
+          citSel.value = f.citizenship;
+          count++;
+        }
+      }
+      updateCitizenshipUi();
+
+      if (f.stayStatus) {
+        const stSel = document.getElementById('stayStatus');
+        if (stSel && Array.from(stSel.options).some(o => o.value === f.stayStatus)) {
+          stSel.value = f.stayStatus;
+          count++;
+        }
+        updateCitizenshipUi();
+      }
+
+      setVal('fio', f.fio);
+      setVal('birthDate', f.birthDateIso);
+      setVal('stayDocNum', f.stayDocNum);
+      setVal('stayDocDate', f.stayDocDateIso);
+      setVal('stayDocExpiry', f.stayDocExpiryIso);
+      setVal('passportNum', f.passportNum);
+      setVal('passportIssued', f.passportIssued);
+      setVal('regAddress', f.regAddress);
+      setVal('vuNumber', f.vuNumber);
+      setVal('vuIssueDate', f.vuIssueDateIso);
+      setVal('vuStartYear', f.vuStartYear);
+
+      checkVnjRuleWarning();
+      return count;
+    }
+
+    async function runAiAutoFillFromPhotos() {
+      hideErr();
+      const totalPhotos = photoStore.vu.length + photoStore.pass.length + photoStore.stay.length + photoStore.reg.length;
+      const box = document.getElementById('ocrStatusBox');
+      if (!totalPhotos) {
+        box.className = 'ocr-status err';
+        box.textContent = 'Сначала загрузите хотя бы 1 фото документа (ВУ, паспорт или прописку).';
+        box.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('ocrAutoFillBtn');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ ИИ распознаёт документы (5–15 сек)...';
+      box.className = 'ocr-status';
+      box.textContent = '🤖 Считываем ФИО, паспорт, прописку и ВУ с ваших фото...';
+      box.classList.remove('hidden');
+
+      const ocrId = 'ocr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const bodyStr = JSON.stringify({
+        action: 'ocrDriverDocs',
+        ocrId,
+        formToken: FORM_TOKEN,
+        vuPhotos: photoStore.vu.slice(0, 3).map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        passportPhotos: photoStore.pass.slice(0, 3).map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        stayDocPhotos: photoStore.stay.slice(0, 3).map(x => ({ base64: x.base64, mimeType: x.mimeType })),
+        regPhotos: photoStore.reg.slice(0, 3).map(x => ({ base64: x.base64, mimeType: x.mimeType }))
+      });
+
+      try {
+        let ocrRes = null;
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            credentials: 'omit',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          });
+          const json = await res.json();
+          if (json && json.ok && json.data) ocrRes = json.data;
+          else if (json && !json.ok) throw new Error(json.error || 'Ошибка OCR');
+        } catch (fetchErr) {
+          ocrRes = await pollWebFormOcr(ocrId, 5000);
+          if (!ocrRes) {
+            try {
+              await fetch(API_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: bodyStr
+              });
+            } catch (e2) {}
+            ocrRes = await pollWebFormOcr(ocrId, 45000);
+          }
+          if (!ocrRes) throw new Error('Не удалось дождаться ответа ИИ. Можно заполнить поля вручную.');
+        }
+
+        if (!ocrRes || !ocrRes.ok) {
+          throw new Error((ocrRes && ocrRes.error) || 'Не удалось распознать фото.');
+        }
+
+        const filled = applyOcrFieldsToForm(ocrRes.fields);
+        const warns = Array.isArray(ocrRes.warnings) ? ocrRes.warnings : [];
+        box.className = 'ocr-status ok';
+        const baseMsg = filled > 0
+          ? `✅ Автозаполнено полей: ${filled}! Проверьте серии/номера, введите телефон, выберите авто и нажмите «Отправить анкету».`
+          : '⚠️ Текст на фото читается слабо — попробуйте сфотографировать чётче без бликов или заполните поля вручную.';
+        box.textContent = warns.length ? (baseMsg + '\n' + warns.join(' | ')) : baseMsg;
+      } catch (err) {
+        box.className = 'ocr-status err';
+        box.textContent = '⚠️ ' + (err && err.message ? err.message : String(err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     }
 
     async function pollWebFormResult(submissionId, maxWaitMs) {
