@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Документы на автомобиль — Автопарк (Красноярск)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --bad: #b91c1c;
+      --bad-bg: #fee2e2;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px 12px 44px; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 600px; margin: 0 auto; }
+
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06); border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff; border: none;
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .plate-badge {
+      display: inline-block; background: #ffffff; color: #0f172a;
+      font-weight: 800; font-size: 16px; letter-spacing: 0.5px;
+      padding: 4px 10px; border-radius: 8px; border: 2px solid #cbd5e1;
+    }
+    .hero h1 { font-size: 18px; font-weight: 700; margin-top: 8px; }
+    .hero-meta { font-size: 13px; color: #cbd5e1; margin-top: 4px; line-height: 1.45; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); color: #f8fafc;
+    }
+    .pill.warn { background: #f59e0b; color: #0f172a; }
+    .pill.bad { background: #ef4444; color: #ffffff; }
+
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+      background: #e2e8f0; padding: 4px; border-radius: 14px;
+    }
+    .tab-btn {
+      border: none; border-radius: 10px; padding: 10px 8px; font-size: 14px; font-weight: 700;
+      background: transparent; color: #475569; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab-btn.active { background: #ffffff; color: var(--accent); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1); }
+    .badge-cnt {
+      display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; background: #dc2626; color: #ffffff;
+    }
+    .badge-cnt.ok { background: #16a34a; }
+
+    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700;
+      cursor: pointer; text-decoration: none; text-align: center; transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-green { background: #16a34a; color: #ffffff; }
+    .btn-soft { background: var(--accent-soft); color: var(--accent); border: 1px solid #bfdbfe; }
+    .btn-outline { background: #ffffff; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 8px 10px; font-size: 13px; border-radius: 10px; }
+
+    .progress-bar {
+      display: none; margin-bottom: 12px; padding: 11px 13px; border-radius: 12px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 13px; font-weight: 600;
+    }
+
+    .doc-card {
+      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .doc-title { font-size: 15px; font-weight: 700; color: var(--text); }
+    .doc-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; word-break: break-word; }
+    .doc-tag {
+      flex-shrink: 0; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--ok-bg); color: var(--ok);
+    }
+    .doc-tag.warn { background: var(--warn-bg); color: var(--warn); }
+    .doc-tag.bad { background: var(--bad-bg); color: var(--bad); }
+    .doc-tag.miss { background: #f1f5f9; color: #64748b; }
+    .doc-btns { display: flex; gap: 8px; margin-top: 10px; }
+    .doc-btns .btn { flex: 1; }
+
+    .car-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .car-kv { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .car-kv .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .car-kv .v { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px; word-break: break-all; }
+
+    .fine-card {
+      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid #fecaca; border-left: 4px solid #dc2626;
+    }
+    .fine-card.paid { border-color: #bbf7d0; border-left-color: #16a34a; opacity: 0.85; }
+    .fine-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .fine-sum { font-size: 17px; font-weight: 800; color: #b91c1c; }
+    .fine-card.paid .fine-sum { color: #15803d; }
+    .fine-date { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .fine-art { font-size: 13px; color: #334155; margin-top: 5px; line-height: 1.4; }
+    .fine-meta { font-size: 12.5px; margin-top: 6px; line-height: 1.5; color: #1e293b; }
+    .uin-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+      background: #f8fafc; border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px; word-break: break-all;
+    }
+    .fine-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .fine-actions .btn { flex: 1; }
+
+    .sbp-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      font-size: 13px; line-height: 1.5; color: #334155;
+    }
+    .sbp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+    .footer-links { display: flex; gap: 8px; margin-top: 10px; }
+    .footer-links .btn { flex: 1; }
+
+    .state-box { text-align: center; padding: 34px 18px; }
+    .state-icon { font-size: 42px; margin-bottom: 10px; }
+    .state-box h2 { font-size: 19px; margin-bottom: 8px; }
+    .state-box p { font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 16px; }
+    .spinner {
+      width: 34px; height: 34px; border: 3.5px solid #cbd5e1; border-top-color: var(--accent);
+      border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: #0f172a; color: #ffffff; padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      z-index: 999; display: none; max-width: 92vw; text-align: center;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Загрузка -->
+    <div id="loadingBox" class="card state-box">
+      <div class="spinner"></div>
+      <h2>Загружаем кабинет документов...</h2>
+      <p>Проверяем доступ и подготавливаем актуальные PDF по автомобилю.</p>
+    </div>
+
+    <!-- Блокировка / Ошибка доступа -->
+    <div id="deniedBox" class="card state-box hidden">
+      <div class="state-icon">🔒</div>
+      <h2 id="deniedTitle">Доступ закрыт</h2>
+      <p id="deniedMsg">Ссылка недействительна или автомобиль уже сдан.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <a id="deniedFormBtn" class="btn btn-primary hidden" href="#">📝 Заполнить новую анкету</a>
+        <a id="deniedWaBtn" class="btn btn-outline hidden" href="#" target="_blank" rel="noopener">💬 Написать арендодателю в WhatsApp</a>
+      </div>
+    </div>
+
+    <!-- Основной кабинет -->
+    <div id="appBox" class="hidden">
+      <div class="card hero">
+        <div class="hero-top">
+          <div>
+            <span id="heroPlate" class="plate-badge">—</span>
+            <h1 id="heroDriver">—</h1>
+          </div>
+          <div style="text-align:right; font-size:12px; color:#cbd5e1;">
+            <div>Договор № <strong id="heroContract" style="color:#fff;">—</strong></div>
+            <div id="heroIssueDate" style="margin-top:2px;"></div>
+          </div>
+        </div>
+        <div id="heroCarMeta" class="hero-meta"></div>
+        <div id="heroPills" class="hero-pills"></div>
+      </div>
+
+      <div class="actions-grid">
+        <button type="button" id="btnDownloadAll" class="btn btn-primary" onclick="downloadAllDocsZip()">📦 Скачать всё</button>
+        <a id="btnPhotocontrol" class="btn btn-green" href="#">📸 Фотоконтроль</a>
+      </div>
+
+      <div id="zipProgress" class="progress-bar"></div>
+
+      <div class="tabs">
+        <button type="button" id="tabDocs" class="tab-btn active" onclick="switchTab('docs')">
+          📄 Документы <span id="docsReadyBadge" class="badge-cnt ok">0/6</span>
+        </button>
+        <button type="button" id="tabFines" class="tab-btn" onclick="switchTab('fines')">
+          🚓 Штрафы <span id="finesCntBadge" class="badge-cnt ok">0</span>
+        </button>
+      </div>
+
+      <!-- Вкладка 1: Документы (6 PDF) -->
+      <div id="panelDocs">
+        <div id="docsList"></div>
+
+        <div class="card">
+          <div style="font-size:14px; font-weight:700; margin-bottom:4px;">🚘 Реквизиты автомобиля</div>
+          <div id="carDetailsGrid" class="car-grid"></div>
+        </div>
+      </div>
+
+      <!-- Вкладка 2: Штрафы -->
+      <div id="panelFines" class="hidden">
+        <div id="finesSummaryCard" class="card"></div>
+        <div id="finesUnpaidList"></div>
+        <div id="finesPaidBlock" class="hidden">
+          <div style="font-size:13px; font-weight:700; color:var(--muted); margin:12px 2px 8px;">✅ Оплаченные ранее</div>
+          <div id="finesPaidList"></div>
+        </div>
+      </div>
+
+      <!-- Контакты и СБП -->
+      <div class="card">
+        <div style="font-size:14px; font-weight:700; margin-bottom:8px;">💳 Оплата аренды и связь с парком</div>
+        <div class="sbp-box">
+          <div>Перевод по СБП: <strong id="sbpHolder">Айдаров И.М. (ВТБ / СБП)</strong></div>
+          <div class="sbp-row">
+            <strong id="sbpPhone" style="font-size:15px;">+7 908 020-00-17</strong>
+            <button type="button" class="btn btn-soft btn-sm" onclick="copyText(portalData.ownerPhone, 'Номер СБП скопирован')">📋 Скопировать</button>
+          </div>
+          <div style="margin-top:6px; font-size:12px; color:#64748b;">
+            Эта страница открывается в обычном браузере без Telegram и без Google-аккаунта. Сохраните PDF в телефон, чтобы показывать инспектору ДПС без интернета.
+          </div>
+        </div>
+        <div class="footer-links">
+          <a id="waOwnerLink" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener">💬 WhatsApp парка</a>
+          <a id="tgBotLink" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener">🤖 Telegram-бот</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxjqMGkJBR045NHEBrVlgEWOYeCuqmMqOmTMwMJFkR0UKG90HNYVtuktVdDfcwS27x5YQ/exec';
+
+    let portalToken = '';
+    let portalData = null;
+    const fileCache = {};
+
+    function getTokenFromUrl() {
+      const qs = new URLSearchParams(window.location.search);
+      let tok = qs.get('k') || qs.get('token') || '';
+      if (!tok && window.location.hash) {
+        const hm = window.location.hash.match(/[?&]?k=([^&]+)/);
+        if (hm) tok = decodeURIComponent(hm[1]);
+      }
+      return String(tok || '').trim();
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString('ru-RU');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+    }
+
+    function copyText(text, label) {
+      const val = String(text || '').trim();
+      if (!val) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => showToast(label || 'Скопировано')).catch(() => fallbackCopy(val, label));
+      } else {
+        fallbackCopy(val, label);
+      }
+    }
+
+    function fallbackCopy(val, label) {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(label || 'Скопировано'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function callJsonp(action, params, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        const cb = '__docsCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const s = document.createElement('script');
+        let done = false;
+        const clean = () => {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        };
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true; clean();
+          reject(new Error('Таймаут ответа сервера. Проверьте интернет и обновите страницу.'));
+        }, timeoutMs || 30000);
+        window[cb] = (json) => {
+          if (done) return;
+          done = true; clearTimeout(timer); clean();
+          resolve(json);
+        };
+        s.onerror = () => {
+          if (done) return;
+          done = true; clearTimeout(timer); clean();
+          reject(new Error('Ошибка сети при обращении к серверу.'));
+        };
+        const qs = new URLSearchParams({ action, callback: cb, _t: String(Date.now()), ...params });
+        s.src = API_URL + '?' + qs.toString();
+        document.head.appendChild(s);
+      });
+    }
+
+    async function apiCall(action, params, timeoutMs) {
+      const qs = new URLSearchParams({ action, _t: String(Date.now()), ...params });
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const t = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 28000) : null;
+        const res = await fetch(API_URL + '?' + qs.toString(), {
+          credentials: 'omit',
+          redirect: 'follow',
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (t) clearTimeout(t);
+        const json = await res.json();
+        return json;
+      } catch (e) {
+        return await callJsonp(action, params, timeoutMs || 30000);
+      }
+    }
+
+    function showDenied(title, msg, formUrl, ownerPhoneIntl) {
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('appBox').classList.add('hidden');
+      document.getElementById('deniedTitle').textContent = title || 'Доступ закрыт';
+      document.getElementById('deniedMsg').textContent = msg || 'Ссылка недействительна или автомобиль сдан.';
+      if (formUrl) {
+        const fb = document.getElementById('deniedFormBtn');
+        fb.href = formUrl;
+        fb.classList.remove('hidden');
+      }
+      if (ownerPhoneIntl) {
+        const wb = document.getElementById('deniedWaBtn');
+        wb.href = 'https://wa.me/' + ownerPhoneIntl;
+        wb.classList.remove('hidden');
+      }
+      document.getElementById('deniedBox').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      const isDocs = tab === 'docs';
+      document.getElementById('tabDocs').classList.toggle('active', isDocs);
+      document.getElementById('tabFines').classList.toggle('active', !isDocs);
+      document.getElementById('panelDocs').classList.toggle('hidden', !isDocs);
+      document.getElementById('panelFines').classList.toggle('hidden', isDocs);
+    }
+
+    function base64ToUint8Array(b64) {
+      const bin = atob(b64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function fetchDocFile(docKey) {
+      if (fileCache[docKey]) return fileCache[docKey];
+      const json = await apiCall('driverPortalFile', { k: portalToken, doc: docKey }, 45000);
+      if (!json || !json.ok || !json.data || !json.data.base64) {
+        throw new Error((json && json.error) || 'Не удалось загрузить файл.');
+      }
+      const bytes = base64ToUint8Array(json.data.base64);
+      const blob = new Blob([bytes], { type: json.data.mimeType || 'application/pdf' });
+      const entry = {
+        key: docKey,
+        fileName: json.data.fileName || (docKey + '.pdf'),
+        mimeType: json.data.mimeType || 'application/pdf',
+        bytes,
+        blob
+      };
+      fileCache[docKey] = entry;
+      return entry;
+    }
+
+    function triggerBlobDownload(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2000);
+    }
+
+    async function handleDocAction(docKey, mode, btnEl) {
+      const origText = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ Загрузка...'; }
+      try {
+        const entry = await fetchDocFile(docKey);
+        if (mode === 'view') {
+          const url = URL.createObjectURL(entry.blob);
+          const win = window.open(url, '_blank');
+          if (!win) {
+            triggerBlobDownload(entry.blob, entry.fileName);
+            showToast('Файл скачан: ' + entry.fileName);
+          }
+        } else {
+          triggerBlobDownload(entry.blob, entry.fileName);
+          showToast('Скачивается: ' + entry.fileName);
+        }
+      } catch (err) {
+        showToast(err.message || 'Ошибка загрузки файла');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; }
+      }
+    }
+
+    /* ===== Встроенный генератор ZIP (STORE + CRC32 + UTF-8 имена, без внешних библиотек) ===== */
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildZipBlob(entries) {
+      const encoder = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      const now = new Date();
+      const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+      const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+
+      for (const item of entries) {
+        const nameBytes = encoder.encode(item.name);
+        const data = item.bytes;
+        const crc = crc32(data);
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true); // UTF-8
+        lv.setUint16(8, 0, true);      // STORE
+        lv.setUint16(10, dosTime, true);
+        lv.setUint16(12, dosDate, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        lh.set(nameBytes, 30);
+
+        parts.push(lh, data);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cd.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, dosTime, true);
+        cv.setUint16(14, dosDate, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+        central.push(cd);
+
+        offset += lh.length + data.length;
+      }
+
+      let cdSize = 0;
+      for (const c of central) cdSize += c.length;
+
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...parts, ...central, eocd], { type: 'application/zip' });
+    }
+
+    async function downloadAllDocsZip() {
+      if (!portalData || !portalData.docs) return;
+      const available = portalData.docs.filter(d => d.available);
+      if (!available.length) {
+        showToast('Нет загруженных PDF-файлов для скачивания');
+        return;
+      }
+
+      const btn = document.getElementById('btnDownloadAll');
+      const prog = document.getElementById('zipProgress');
+      btn.disabled = true;
+      prog.style.display = 'block';
+
+      const collected = [];
+      const usedNames = {};
+      try {
+        for (let i = 0; i < available.length; i++) {
+          const d = available[i];
+          prog.textContent = `⏳ Собираем пакет (${i + 1} из ${available.length}): ${d.title}...`;
+          const entry = await fetchDocFile(d.key);
+          let safeName = entry.fileName || (d.key + '.pdf');
+          if (usedNames[safeName]) {
+            safeName = (i + 1) + '_' + safeName;
+          }
+          usedNames[safeName] = true;
+          collected.push({ name: safeName, bytes: entry.bytes });
+        }
+
+        prog.textContent = `📦 Упаковываем ${collected.length} PDF в единый архив...`;
+        const zipBlob = buildZipBlob(collected);
+        const plateClean = String((portalData.driver && portalData.driver.plate) || 'Auto').replace(/\s+/g, '_');
+        const zipName = `Документы_${plateClean}.zip`;
+        triggerBlobDownload(zipBlob, zipName);
+        prog.textContent = `✅ Готово! Скачан архив ${zipName} (${collected.length} PDF).`;
+        showToast(`Скачан пакет: ${collected.length} PDF`);
+        setTimeout(() => { prog.style.display = 'none'; }, 4000);
+      } catch (err) {
+        prog.textContent = '⚠️ ' + (err.message || 'Ошибка при сборке пакета');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderDocBadge(doc) {
+      if (!doc.available) return '<span class="doc-tag miss">Не загружен</span>';
+      if (doc.daysLeft !== null && doc.daysLeft !== undefined) {
+        if (doc.daysLeft < 0) return `<span class="doc-tag bad">Истёк ${Math.abs(doc.daysLeft)} дн.</span>`;
+        if (doc.daysLeft <= 14) return `<span class="doc-tag warn">Осталось ${doc.daysLeft} дн.</span>`;
+        return `<span class="doc-tag">Действ. (${doc.daysLeft} дн.)</span>`;
+      }
+      return '<span class="doc-tag">PDF готов</span>';
+    }
+
+    function renderPortal(data) {
+      portalData = data;
+      const drv = data.driver || {};
+      const car = data.car || {};
+      const docs = data.docs || [];
+      const fines = data.fines || { unpaid: [], paid: [], cardFinesSum: 0, cardDebtSum: 0 };
+
+      document.getElementById('heroPlate').textContent = drv.plate || '—';
+      document.getElementById('heroDriver').textContent = drv.name || 'Водитель';
+      document.getElementById('heroContract').textContent = drv.contractNo || '—';
+      document.getElementById('heroIssueDate').textContent = drv.issueDateRu ? ('от ' + drv.issueDateRu) : '';
+
+      const carDesc = [car.model, car.year ? (car.year + ' г.') : '', car.color].filter(Boolean).join(' • ');
+      document.getElementById('heroCarMeta').textContent = carDesc || 'Данные автомобиля';
+
+      const pills = [];
+      if (car.currentMileage !== null && car.currentMileage !== undefined) {
+        pills.push(`<span class="pill">🛣️ ${fmtNum(car.currentMileage)} км</span>`);
+      }
+      if (car.oilRemainingKm !== null && car.oilRemainingKm !== undefined) {
+        const rem = Number(car.oilRemainingKm);
+        if (rem <= 0) pills.push(`<span class="pill bad">🛢️ Масло: перекат +${fmtNum(Math.abs(rem))} км</span>`);
+        else if (rem <= 1000) pills.push(`<span class="pill warn">🛢️ До масла: ${fmtNum(rem)} км</span>`);
+        else pills.push(`<span class="pill">🛢️ До масла: ${fmtNum(rem)} км</span>`);
+      }
+      if (car.mileageLimit) pills.push(`<span class="pill">📏 Лимит ${car.mileageLimit} км/сут</span>`);
+      document.getElementById('heroPills').innerHTML = pills.join('');
+
+      document.getElementById('btnPhotocontrol').href = data.photocontrolUrl || 'photocontrol.html';
+
+      const readyCount = docs.filter(d => d.available).length;
+      const docsBadge = document.getElementById('docsReadyBadge');
+      docsBadge.textContent = `${readyCount}/${docs.length}`;
+      docsBadge.className = 'badge-cnt ' + (readyCount > 0 ? 'ok' : '');
+      document.getElementById('btnDownloadAll').textContent = `📦 Скачать всё (${readyCount})`;
+      if (!readyCount) document.getElementById('btnDownloadAll').disabled = true;
+
+      // Карточки 6 документов
+      const docsEl = document.getElementById('docsList');
+      docsEl.innerHTML = docs.map(d => {
+        const btns = d.available
+          ? `<div class="doc-btns">
+               <button type="button" class="btn btn-soft btn-sm" onclick="handleDocAction('${escapeHtml(d.key)}','view',this)">👁 Открыть</button>
+               <button type="button" class="btn btn-primary btn-sm" onclick="handleDocAction('${escapeHtml(d.key)}','download',this)">⬇️ Скачать PDF</button>
+             </div>`
+          : `<div class="doc-sub" style="margin-top:8px; font-style:italic;">Файл ещё не добавлен арендодателем.</div>`;
+        return `
+          <div class="doc-card">
+            <div class="doc-head">
+              <div>
+                <div class="doc-title">${escapeHtml(d.icon || '📄')} ${escapeHtml(d.title)}</div>
+                <div class="doc-sub">${escapeHtml(d.subtitle || '')}${d.updatedRu ? (' • обн. ' + escapeHtml(d.updatedRu)) : ''}</div>
+              </div>
+              ${renderDocBadge(d)}
+            </div>
+            ${btns}
+          </div>`;
+      }).join('');
+
+      // Реквизиты авто
+      const kvItems = [
+        { k: 'Госномер', v: car.plate || drv.plate || '—' },
+        { k: 'VIN / Кузов', v: car.frame || '—' },
+        { k: 'СТС', v: [car.sts, car.stsDate ? ('от ' + car.stsDate) : ''].filter(Boolean).join(' ') || '—' },
+        { k: 'Полис ОСАГО', v: [car.osagoPolicy, car.osagoExpiry ? ('до ' + car.osagoExpiry) : ''].filter(Boolean).join(' ') || '—' },
+        { k: 'Диагн. карта', v: [car.toNumber, car.toExpiry ? ('до ' + car.toExpiry) : ''].filter(Boolean).join(' ') || '—' },
+        { k: 'Разрешение такси', v: [car.taxiPermitNumber, car.taxiPermitExpiry ? ('до ' + car.taxiPermitExpiry) : ''].filter(Boolean).join(' ') || '—' }
+      ];
+      document.getElementById('carDetailsGrid').innerHTML = kvItems.map(x => `
+        <div class="car-kv" onclick="copyText('${escapeHtml(x.v)}', '${escapeHtml(x.k)}: скопировано')">
+          <div class="k">${escapeHtml(x.k)}</div>
+          <div class="v">${escapeHtml(x.v)}</div>
+        </div>`).join('');
+
+      // Штрафы
+      const unpaid = fines.unpaid || [];
+      const paid = fines.paid || [];
+      const fBadge = document.getElementById('finesCntBadge');
+      fBadge.textContent = String(unpaid.length);
+      fBadge.className = 'badge-cnt' + (unpaid.length === 0 ? ' ok' : '');
+
+      const sumCard = document.getElementById('finesSummaryCard');
+      const unpaidTotal = unpaid.reduce((acc, f) => acc + (f.discountAmount > 0 && f.discountDaysLeft >= 0 ? f.discountAmount : f.amount), 0);
+      sumCard.innerHTML =
+        `<div style="font-size:15px; font-weight:700; margin-bottom:6px;">🚓 Ваши штрафы ГИБДД</div>` +
+        `<div style="font-size:13.5px; line-height:1.55; color:#334155;">` +
+        `Активных штрафов: <strong>${unpaid.length}</strong>` +
+        (unpaidTotal > 0 ? ` (к оплате сейчас ~<strong>${fmtNum(unpaidTotal)} ₽</strong>)` : '') + `<br>` +
+        `Начислено в карточке аренды: <strong>${fmtNum(fines.cardFinesSum || 0)} ₽</strong>` +
+        (fines.cardDebtSum > 0 ? ` • Долг по аренде: <strong>${fmtNum(fines.cardDebtSum)} ₽</strong>` : '') +
+        `</div>`;
+
+      const unpaidEl = document.getElementById('finesUnpaidList');
+      if (!unpaid.length) {
+        unpaidEl.innerHTML = `<div class="card" style="text-align:center; color:#15803d; font-weight:700;">✅ Неоплаченных штрафов ГИБДД нет!</div>`;
+      } else {
+        unpaidEl.innerHTML = unpaid.map(f => {
+          const discOk = f.discountAmount > 0 && f.discountAmount < f.amount && (f.discountDaysLeft === null || f.discountDaysLeft >= 0);
+          const discLine = discOk
+            ? `💸 Со скидкой 25%: <strong>${fmtNum(f.discountAmount)} ₽</strong>${f.discountUntil ? (' (до ' + escapeHtml(f.discountUntil) + (f.discountDaysLeft !== null ? `, ост. ${f.discountDaysLeft} дн.` : '') + ')') : ''}<br>`
+            : '';
+          const dueLine = f.payDue60
+            ? `⏳ Крайний срок оплаты (60 дн.): <strong>${escapeHtml(f.payDue60)}</strong>${f.due60DaysLeft !== null ? (f.due60DaysLeft < 0 ? ' <span style="color:#b91c1c;">(просрочен!)</span>' : ` (ост. ${f.due60DaysLeft} дн.)`) : ''}`
+            : '';
+          return `
+            <div class="fine-card">
+              <div class="fine-top">
+                <div class="fine-sum">${f.amount > 0 ? (fmtNum(f.amount) + ' ₽') : 'Уточните по УИН'}</div>
+                <div class="fine-date">${escapeHtml(f.violDate || f.decDate || '—')}${f.violTime ? (' в ' + escapeHtml(f.violTime)) : ''}</div>
+              </div>
+              ${f.article ? `<div class="fine-art">${escapeHtml(f.article)}</div>` : ''}
+              <div class="fine-meta">${discLine}${dueLine}</div>
+              ${f.uin ? `
+                <div class="uin-box">
+                  <span>УИН: ${escapeHtml(f.uin)}</span>
+                  <button type="button" class="btn btn-soft btn-sm" style="flex:0 0 auto; padding:5px 9px;" onclick="copyText('${escapeHtml(f.uin)}', 'УИН скопирован')">📋</button>
+                </div>` : ''}
+              <div class="fine-actions">
+                ${f.gosuslugiUrl ? `<a class="btn btn-primary btn-sm" href="${escapeHtml(f.gosuslugiUrl)}" target="_blank" rel="noopener">🌐 Оплатить на Госуслугах</a>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      if (paid.length) {
+        document.getElementById('finesPaidBlock').classList.remove('hidden');
+        document.getElementById('finesPaidList').innerHTML = paid.map(f => `
+          <div class="fine-card paid">
+            <div class="fine-top">
+              <div class="fine-sum">✅ Оплачен${f.amount > 0 ? (' • ' + fmtNum(f.amount) + ' ₽') : ''}</div>
+              <div class="fine-date">${escapeHtml(f.violDate || f.decDate || '—')}</div>
+            </div>
+            <div class="fine-meta">УИН: ${escapeHtml(f.uin || '—')}${f.paidAt ? (' • ' + escapeHtml(f.paidAt)) : ''}</div>
+          </div>`).join('');
+      }
+
+      // Контакты и СБП
+      document.getElementById('sbpPhone').textContent = data.ownerPhone || '+7 908 020-00-17';
+      document.getElementById('sbpHolder').textContent = data.ownerSbpHolder || 'Айдаров И.М. (ВТБ / СБП)';
+      document.getElementById('waOwnerLink').href = 'https://wa.me/' + (data.ownerPhoneIntl || '79080200017');
+      document.getElementById('tgBotLink').href = data.botUrl || 'https://t.me/Documents_TS_bot';
+
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('appBox').classList.remove('hidden');
+    }
+
+    async function initPortal() {
+      portalToken = getTokenFromUrl();
+      if (!portalToken) {
+        showDenied(
+          'Ссылка неполная',
+          'Откройте личный кабинет по персональной ссылке вида docs.html?k=..., которую прислал арендодатель или бот.',
+          'form.html',
+          '79080200017'
+        );
+        return;
+      }
+
+      try {
+        const json = await apiCall('driverPortalInit', { k: portalToken }, 25000);
+        if (!json || !json.ok || !json.data) {
+          throw new Error((json && json.error) || 'Не удалось загрузить данные кабинета.');
+        }
+        if (json.data.accessDenied) {
+          showDenied(
+            json.data.code === 'REVOKED' ? 'Доступ закрыт' : 'Ссылка недействительна',
+            json.data.error || 'Аренда автомобиля завершена — доступ к документам автоматически отозван.',
+            json.data.formUrl || 'form.html',
+            json.data.ownerPhoneIntl || '79080200017'
+          );
+          return;
+        }
+        renderPortal(json.data);
+      } catch (err) {
+        showDenied(
+          'Ошибка загрузки',
+          (err && err.message ? err.message : String(err)) + ' Попробуйте обновить страницу.',
+          '',
+          '79080200017'
+        );
+      }
+    }
+
+    window.onload = initPortal;
+  </script>
+</body>
+</html>
