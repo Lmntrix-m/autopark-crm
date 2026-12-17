@@ -108,11 +108,23 @@
     .oil-warn { color: #b45309; font-weight: 700; }
     .oil-bad { color: #dc2626; font-weight: 700; }
     .oil-ok { color: #15803d; font-weight: 700; }
+    .back-portal-bar {
+      display: none; margin-bottom: 10px;
+    }
+    .back-portal-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px;
+      border-radius: 11px; background: #ffffff; color: var(--accent);
+      border: 1px solid #bfdbfe; text-decoration: none; font-size: 13.5px; font-weight: 700;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="container">
+    <div id="backPortalBar" class="back-portal-bar">
+      <a id="backPortalLink" class="back-portal-btn" href="#">← Вернуться в кабинет документов</a>
+    </div>
     <div class="card hero">
       <h1>📸 Еженедельный фотоконтроль ТС</h1>
       <p>г. Красноярск • Загрузите чёткое фото приборной панели с общим пробегом (<strong>ODO</strong>) и фотографии кузова/салона. Пробег считается автоматически.</p>
@@ -123,6 +135,7 @@
     <div id="successCard" class="success-card">
       <h2>✅ Фотоконтроль принят!</h2>
       <div id="successDetails" class="res-box"></div>
+      <a id="successPortalBtn" class="btn-submit hidden" style="display:block; text-decoration:none; margin-bottom:10px; background:#16a34a;" href="#">📄 Вернуться к документам (docs.html)</a>
       <button type="button" class="btn-submit" onclick="window.location.reload()">Отправить ещё один отчёт</button>
     </div>
 
@@ -228,6 +241,23 @@
       return Number(n).toLocaleString('ru-RU');
     }
 
+    function normPlateJs(raw) {
+      const map = { A:'А', B:'В', E:'Е', K:'К', M:'М', H:'Н', O:'О', P:'Р', C:'С', T:'Т', Y:'У', X:'Х' };
+      return String(raw || '').toUpperCase().replace(/[^A-ZА-ЯЁ0-9]/g, '').replace(/[ABEKMHOPCTYX]/g, ch => map[ch] || ch);
+    }
+
+    function initPortalBackLinks() {
+      const qs = new URLSearchParams(window.location.search);
+      const tok = String(qs.get('k') || '').trim();
+      if (!tok) return;
+      const docsHref = 'docs.html?k=' + encodeURIComponent(tok);
+      document.getElementById('backPortalLink').href = docsHref;
+      document.getElementById('backPortalBar').style.display = 'block';
+      const sBtn = document.getElementById('successPortalBtn');
+      sBtn.href = docsHref;
+      sBtn.classList.remove('hidden');
+    }
+
     function callJsonp(action, extraParams, timeoutMs) {
       return new Promise((resolve, reject) => {
         const cb = '__pcJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
@@ -309,14 +339,19 @@
           sel.appendChild(opt);
         });
 
-        const urlPlate = new URLSearchParams(window.location.search).get('plate');
+        const qs = new URLSearchParams(window.location.search);
+        const urlPlate = qs.get('plate');
+        const urlDriver = qs.get('driver');
         if (urlPlate) {
-          const norm = urlPlate.trim().toUpperCase();
-          const match = fleetCars.find(c => String(c.plate || '').toUpperCase() === norm);
+          const norm = normPlateJs(urlPlate);
+          const match = fleetCars.find(c => normPlateJs(c.plate) === norm);
           if (match) {
             sel.value = match.plate;
             updateSelectedCarInfo();
           }
+        }
+        if (urlDriver && !document.getElementById('driverName').value.trim()) {
+          document.getElementById('driverName').value = urlDriver.trim();
         }
       } catch (err) {
         sel.innerHTML = '<option value="">Ошибка загрузки — обновите страницу</option>';
@@ -501,7 +536,7 @@
       }
     });
 
-    window.onload = loadCars;
+    window.onload = () => { initPortalBackLinks(); loadCars(); };
   </script>
 </body>
 </html>
