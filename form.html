@@ -7,7 +7,14 @@
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Анкета водителя — Автопарк Красноярск</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    (function () {
+      var inTg = !!(window.TelegramWebviewProxy || /[?&#]tgWebApp(?:Data|Platform|Version)=/i.test(location.search + location.hash) || /Telegram/i.test(navigator.userAgent || ''));
+      if (inTg) {
+        document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+      }
+    })();
+  </script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f3f5f9);
@@ -24,19 +31,54 @@
 
     .hero {
       background: linear-gradient(135deg, #1e3a8a, #2563eb);
-      color: #ffffff; border-radius: 16px; padding: 16px; margin-bottom: 12px;
+      color: #ffffff; border-radius: 16px; padding: 15px 16px; margin-bottom: 12px;
       box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
     }
     .hero h1 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-    .hero p { font-size: 13px; opacity: 0.92; line-height: 1.4; }
+    .hero p { font-size: 12.8px; opacity: 0.92; line-height: 1.4; }
+
+    .stepper {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .step-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 9px 10px; font-size: 12.5px; font-weight: 600; color: var(--hint);
+      cursor: pointer; text-align: left;
+    }
+    .step-pill.active {
+      border-color: #2563eb; background: rgba(37, 99, 235, 0.08); color: #1d4ed8;
+    }
+    .step-pill.done {
+      border-color: #16a34a; background: rgba(22, 163, 74, 0.08); color: #15803d;
+    }
+    .step-num {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; background: var(--bg); color: var(--hint);
+    }
+    .step-pill.active .step-num { background: #2563eb; color: #ffffff; }
+    .step-pill.done .step-num { background: #16a34a; color: #ffffff; }
 
     .card {
       background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px;
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
     }
+    .card.manual-card {
+      border: 1.5px solid rgba(37, 99, 235, 0.45);
+      background: linear-gradient(180deg, rgba(37, 99, 235, 0.04), var(--card) 70px);
+    }
     .sec-title {
       font-size: 14px; font-weight: 700; color: var(--btn);
-      margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+      margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .badge-manual {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: #dbeafe; color: #1d4ed8; white-space: nowrap;
+    }
+    .badge-ai {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: #dcfce7; color: #15803d; white-space: nowrap;
     }
 
     .field { margin-bottom: 11px; }
@@ -54,7 +96,12 @@
       outline: none; border-color: var(--btn);
       box-shadow: 0 0 0 2px rgba(36, 129, 204, 0.16);
     }
-    textarea { min-height: 68px; resize: vertical; }
+    .needs-check {
+      border-color: #f59e0b !important;
+      background: #fffbeb !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
+    }
+    textarea { min-height: 64px; resize: vertical; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
@@ -81,16 +128,20 @@
 
     .upload-box {
       border: 1.5px dashed var(--border); border-radius: 11px; padding: 10px;
-      background: var(--bg);
+      background: var(--bg); transition: border-color 0.2s;
+    }
+    .upload-box.has-files {
+      border-color: #16a34a; background: rgba(22, 163, 74, 0.05);
     }
     .upload-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      width: 100%; padding: 9px 12px; border-radius: 9px; border: none;
+      width: 100%; padding: 10px 12px; border-radius: 9px; border: none;
       background: var(--card); color: var(--btn); font-weight: 700; font-size: 13.5px;
       cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
     .upload-input { display: none; }
     .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .thumbs:empty { margin-top: 0; }
     .thumb {
       position: relative; width: 78px; height: 78px; border-radius: 9px; overflow: hidden;
       border: 1px solid var(--border); background: #000;
@@ -111,18 +162,40 @@
     .btn-submit:disabled { opacity: 0.65; cursor: not-allowed; }
 
     .btn-ocr {
-      -webkit-appearance: none; appearance: none; width: 100%; padding: 12px 14px;
-      margin-top: 10px; border: none; border-radius: 11px;
+      -webkit-appearance: none; appearance: none; width: 100%; padding: 13px 14px;
+      margin-top: 10px; border: none; border-radius: 12px;
       background: linear-gradient(135deg, #2563eb, #4f46e5); color: #ffffff;
-      font-size: 14.5px; font-weight: 700; cursor: pointer;
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
     }
     .btn-ocr:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .btn-secondary {
+      -webkit-appearance: none; appearance: none; width: 100%; padding: 10px 12px;
+      margin-top: 8px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--bg); color: var(--text); font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+
+    .step2-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .btn-back {
+      -webkit-appearance: none; appearance: none; padding: 7px 11px;
+      border: 1px solid var(--border); border-radius: 9px;
+      background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .photo-summary-pill {
+      font-size: 12px; font-weight: 600; color: #15803d;
+      background: #dcfce7; padding: 5px 10px; border-radius: 99px;
+    }
+
     .ocr-status {
-      margin-top: 9px; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45;
-      background: #e0f2fe; color: #075985; border: 1px solid #38bdf8;
+      margin-top: 9px; padding: 10px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45;
+      background: #e0f2fe; color: #075985; border: 1px solid #38bdf8; white-space: pre-line;
     }
     .ocr-status.ok { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    .ocr-status.warn { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
     .ocr-status.err { background: #fee2e2; color: #991b1b; border-color: #ef4444; }
     .link-btn {
       background: none; border: none; color: var(--btn); font-size: 12.5px;
@@ -133,6 +206,10 @@
       background: #fee2e2; color: #991b1b; border: 1px solid #ef4444;
       border-radius: 11px; padding: 11px 12px; margin-bottom: 12px;
       font-size: 13px; line-height: 1.4; font-weight: 600;
+    }
+    .err-banner .err-act {
+      display: inline-block; margin-top: 7px; padding: 5px 10px; border-radius: 8px;
+      border: none; background: #b91c1c; color: #ffffff; font-size: 12px; font-weight: 700; cursor: pointer;
     }
 
     .locked-card { text-align: center; padding: 24px 16px; }
@@ -163,7 +240,18 @@
   <div class="wrap">
     <div class="hero">
       <h1>🚗 Анкета водителя</h1>
-      <p>Оформление договора аренды автомобиля в г. Красноярск. Заполните данные точно по документам и прикрепите чёткие фото.</p>
+      <p>Шаг 1 — сфотографируйте документы (ИИ заполнит анкету за вас). Шаг 2 — проверьте данные, укажите телефон, авто и отправьте.</p>
+    </div>
+
+    <div id="stepperBar" class="stepper">
+      <button type="button" id="stepPill1" class="step-pill active" onclick="goToStep(1)">
+        <span class="step-num">1</span>
+        <span>Фото документов</span>
+      </button>
+      <button type="button" id="stepPill2" class="step-pill" onclick="goToStep(2)">
+        <span class="step-num">2</span>
+        <span>Проверка и отправка</span>
+      </button>
     </div>
 
     <div id="errBox" class="err-banner hidden"></div>
@@ -175,213 +263,237 @@
     </div>
 
     <form id="driverForm" novalidate>
-      <!-- 1. Фото документов + ИИ-автозаполнение -->
-      <div class="card">
-        <div class="sec-title">1. Сначала загрузите фото документов — ИИ заполнит анкету сам</div>
-        <div class="hint" style="margin-top:0;margin-bottom:10px;">Прикрепите чёткие фото без бликов и нажмите синюю кнопку — поля ниже заполнятся автоматически.</div>
-
-        <div class="field">
-          <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpVu').click()">📷 Загрузить фото ВУ</button>
-            <input type="file" id="inpVu" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsVu"></div>
+      <!-- ==================== ШАГ 1: ТОЛЬКО ФОТО ДОКУМЕНТОВ ==================== -->
+      <div id="step1Pane">
+        <div class="card">
+          <div class="sec-title">
+            <span>📸 Шаг 1. Загрузите фото документов</span>
           </div>
-        </div>
+          <div class="hint" style="margin-top:0;margin-bottom:11px;">Сделайте чёткие фото без бликов — на следующем шаге ИИ сам заполнит ФИО, паспорт, прописку и ВУ.</div>
 
-        <div class="field" id="passPhotosField">
-          <label id="passPhotosLbl">🛂 Фото паспорта (+ нотариальный перевод / патент при наличии, до 4 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpPass').click()">📷 Загрузить фото паспорта</button>
-            <input type="file" id="inpPass" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsPass"></div>
+          <div class="field">
+            <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
+            <div class="upload-box" id="boxVu">
+              <button type="button" class="upload-btn" onclick="document.getElementById('inpVu').click()">📷 Загрузить фото ВУ</button>
+              <input type="file" id="inpVu" class="upload-input" accept="image/*" multiple>
+              <div class="thumbs" id="thumbsVu"></div>
+            </div>
           </div>
-        </div>
 
-        <div class="field">
-          <label>🏠 Фото прописки / регистрации в РФ (+ мигр. карта при наличии, до 4 фото) <span class="req">*</span></label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpReg').click()">📷 Загрузить фото регистрации</button>
-            <input type="file" id="inpReg" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsReg"></div>
+          <div class="field" id="passPhotosField">
+            <label id="passPhotosLbl">🛂 Фото паспорта (+ перевод / патент при наличии, до 4 фото) <span class="req">*</span></label>
+            <div class="upload-box" id="boxPass">
+              <button type="button" class="upload-btn" onclick="document.getElementById('inpPass').click()">📷 Загрузить фото паспорта</button>
+              <input type="file" id="inpPass" class="upload-input" accept="image/*" multiple>
+              <div class="thumbs" id="thumbsPass"></div>
+            </div>
           </div>
-        </div>
 
-        <div class="field" id="stayToggleWrap" style="margin-bottom:6px;">
-          <button type="button" class="link-btn" onclick="document.getElementById('stayPhotosField').classList.toggle('hidden')">📘 Есть ВНЖ или РВП? Прикрепить фото</button>
-        </div>
-
-        <div class="field hidden" id="stayPhotosField">
-          <label id="stayPhotosLbl">📘 Фото ВНЖ / РВП (разворот с фото + регистрация)</label>
-          <div class="upload-box">
-            <button type="button" class="upload-btn" onclick="document.getElementById('inpStay').click()">📷 Загрузить фото ВНЖ / РВП</button>
-            <input type="file" id="inpStay" class="upload-input" accept="image/*" multiple>
-            <div class="thumbs" id="thumbsStay"></div>
+          <div class="field">
+            <label>🏠 Фото прописки / регистрации в РФ (+ мигр. карта при наличии, до 4 фото) <span class="req">*</span></label>
+            <div class="upload-box" id="boxReg">
+              <button type="button" class="upload-btn" onclick="document.getElementById('inpReg').click()">📷 Загрузить фото регистрации</button>
+              <input type="file" id="inpReg" class="upload-input" accept="image/*" multiple>
+              <div class="thumbs" id="thumbsReg"></div>
+            </div>
           </div>
-        </div>
 
-        <button type="button" id="ocrAutoFillBtn" class="btn-ocr" onclick="runAiAutoFillFromPhotos()">🪄 Распознать фото и заполнить анкету</button>
-        <div id="ocrStatusBox" class="ocr-status hidden"></div>
+          <div class="field" id="stayToggleWrap" style="margin-bottom:6px;">
+            <button type="button" class="link-btn" onclick="document.getElementById('stayPhotosField').classList.toggle('hidden')">📘 Есть ВНЖ или РВП? Прикрепить фото</button>
+          </div>
+
+          <div class="field hidden" id="stayPhotosField">
+            <label id="stayPhotosLbl">📘 Фото ВНЖ / РВП (разворот с фото + регистрация)</label>
+            <div class="upload-box" id="boxStay">
+              <button type="button" class="upload-btn" onclick="document.getElementById('inpStay').click()">📷 Загрузить фото ВНЖ / РВП</button>
+              <input type="file" id="inpStay" class="upload-input" accept="image/*" multiple>
+              <div class="thumbs" id="thumbsStay"></div>
+            </div>
+          </div>
+
+          <button type="button" id="ocrAutoFillBtn" class="btn-ocr" onclick="runAiAutoFillFromPhotos()">🪄 Распознать фото и перейти к шагу 2 →</button>
+          <button type="button" id="skipOcrBtn" class="btn-secondary" onclick="goToStep(2)">Перейти к шагу 2 без автозаполнения →</button>
+          <div id="ocrStatusStep1" class="ocr-status hidden"></div>
+        </div>
       </div>
 
-      <!-- 2. Личные данные и статус в РФ -->
-      <div class="card">
-        <div class="sec-title">2. Личные данные и гражданство</div>
-
-        <div class="field">
-          <label for="fio">ФИО полностью (как в паспорте / ВНЖ) <span class="req">*</span></label>
-          <input type="text" id="fio" placeholder="Иванов Иван Иванович" autocomplete="name" required>
+      <!-- ==================== ШАГ 2: ПРОВЕРКА + МИНИМУМ РУЧНОГО ВВОДА ==================== -->
+      <div id="step2Pane" class="hidden">
+        <div class="step2-topbar">
+          <button type="button" class="btn-back" onclick="goToStep(1)">← К фото (Шаг 1)</button>
+          <span id="photoSummaryPill" class="photo-summary-pill">📸 Фото: 0</span>
         </div>
 
-        <div class="grid-2">
+        <div id="ocrStatusBox" class="ocr-status hidden" style="margin-top:0;margin-bottom:12px;"></div>
+
+        <!-- 2A. Заполнить вручную -->
+        <div class="card manual-card">
+          <div class="sec-title">
+            <span>✍️ Заполните вручную</span>
+            <span class="badge-manual">обязательно</span>
+          </div>
+
+          <div class="field">
+            <label for="phone">📱 Телефон водителя <span class="req">*</span></label>
+            <input type="tel" id="phone" placeholder="+7 999 123-45-67" autocomplete="tel" required>
+          </div>
+
+          <div class="field">
+            <label for="carSelection">🚗 Выберите автомобиль <span class="req">*</span></label>
+            <select id="carSelection" required>
+              <option value="">Загрузка списка свободных авто...</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="durationRaw">📅 Срок договора аренды <span class="req">*</span></label>
+            <select id="durationRaw" required>
+              <option value="365 суток (1 год — стандартный договор)">365 суток (1 год — стандартный договор)</option>
+              <option value="180 суток (6 месяцев)">180 суток (6 месяцев)</option>
+              <option value="120 суток (4 месяца)">120 суток (4 месяца)</option>
+              <option value="90 суток (3 месяца)">90 суток (3 месяца)</option>
+              <option value="60 суток (2 месяца)">60 суток (2 месяца)</option>
+              <option value="30 суток (1 месяц)">30 суток (1 месяц)</option>
+              <option value="14 суток (2 недели)">14 суток (2 недели)</option>
+              <option value="7 суток (1 неделя)">7 суток (1 неделя)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="check-row" for="sameAddressChk">
+              <input type="checkbox" id="sameAddressChk" checked>
+              <span>Фактический адрес проживания совпадает с регистрацией</span>
+            </label>
+          </div>
+
+          <div class="field hidden" id="factAddressWrap">
+            <label for="factAddress">🏠 Фактический адрес проживания <span class="req">*</span></label>
+            <textarea id="factAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
+          </div>
+        </div>
+
+        <!-- 2B. Личные данные и гражданство -->
+        <div class="card">
+          <div class="sec-title">
+            <span>👤 Личные данные и гражданство</span>
+            <span class="badge-ai" id="aiBadgePersonal">проверьте</span>
+          </div>
+
+          <div class="field">
+            <label for="fio">ФИО полностью (как в паспорте / ВНЖ) <span class="req">*</span></label>
+            <input type="text" id="fio" placeholder="Иванов Иван Иванович" autocomplete="name" required>
+          </div>
+
           <div class="field">
             <label for="birthDate">Дата рождения <span class="req">*</span></label>
             <input type="date" id="birthDate" required>
           </div>
+
           <div class="field">
-            <label for="phone">Телефон <span class="req">*</span></label>
-            <input type="tel" id="phone" placeholder="+7 999 123-45-67" autocomplete="tel" required>
+            <label for="citizenship">Гражданство <span class="req">*</span></label>
+            <select id="citizenship" required>
+              <option value="РФ (Российская Федерация)">РФ (Российская Федерация)</option>
+              <option value="Республика Таджикистан">Республика Таджикистан</option>
+              <option value="Кыргызская Республика (Кыргызстан)">Кыргызская Республика (Кыргызстан)</option>
+              <option value="Республика Узбекистан">Республика Узбекистан</option>
+              <option value="Республика Армения">Республика Армения</option>
+              <option value="Азербайджанская Республика">Азербайджанская Республика</option>
+              <option value="Лицо без гражданства (ВНЖ ЛБГ)">Лицо без гражданства (ВНЖ ЛБГ)</option>
+            </select>
+          </div>
+
+          <div id="stayStatusWrap" class="field hidden">
+            <label for="stayStatus">Статус пребывания в РФ <span class="req">*</span></label>
+            <select id="stayStatus">
+              <option value="Временное пребывание (миграционная карта / патент)">Временное пребывание (миграционная карта / патент)</option>
+              <option value="РВП (разрешение на временное проживание)">РВП (разрешение на временное проживание)</option>
+              <option value="ВНЖ (вид на жительство)">ВНЖ (вид на жительство)</option>
+            </select>
+          </div>
+
+          <div id="stayDocBox" class="sub-box hidden">
+            <div class="field">
+              <label for="stayDocNum" id="stayDocNumLbl">Серия и номер ВНЖ <span class="req">*</span></label>
+              <input type="text" id="stayDocNum" placeholder="82 № 1234567">
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="stayDocDate">Дата выдачи <span class="req">*</span></label>
+                <input type="date" id="stayDocDate">
+              </div>
+              <div class="field">
+                <label for="stayDocExpiry" id="stayDocExpiryLbl">Действует до</label>
+                <input type="date" id="stayDocExpiry">
+                <div class="hint" id="stayDocExpiryHint">Если ВНЖ бессрочный — оставьте пустым</div>
+              </div>
+            </div>
+            <div id="vnjWarning" class="warn-box danger hidden"></div>
           </div>
         </div>
 
-        <div class="field">
-          <label for="citizenship">Гражданство <span class="req">*</span></label>
-          <select id="citizenship" required>
-            <option value="РФ (Российская Федерация)">РФ (Российская Федерация)</option>
-            <option value="Республика Таджикистан">Республика Таджикистан</option>
-            <option value="Кыргызская Республика (Кыргызстан)">Кыргызская Республика (Кыргызстан)</option>
-            <option value="Республика Узбекистан">Республика Узбекистан</option>
-            <option value="Республика Армения">Республика Армения</option>
-            <option value="Азербайджанская Республика">Азербайджанская Республика</option>
-            <option value="Лицо без гражданства (ВНЖ ЛБГ)">Лицо без гражданства (ВНЖ ЛБГ)</option>
-          </select>
-        </div>
-
-        <div id="stayStatusWrap" class="field hidden">
-          <label for="stayStatus">Статус пребывания в РФ <span class="req">*</span></label>
-          <select id="stayStatus">
-            <option value="Временное пребывание (миграционная карта / патент)">Временное пребывание (миграционная карта / патент)</option>
-            <option value="РВП (разрешение на временное проживание)">РВП (разрешение на временное проживание)</option>
-            <option value="ВНЖ (вид на жительство)">ВНЖ (вид на жительство)</option>
-          </select>
-        </div>
-
-        <div id="stayDocBox" class="sub-box hidden">
-          <div class="field">
-            <label for="stayDocNum" id="stayDocNumLbl">Серия и номер ВНЖ <span class="req">*</span></label>
-            <input type="text" id="stayDocNum" placeholder="82 № 1234567">
+        <!-- 2C. Паспорт и прописка -->
+        <div class="card">
+          <div class="sec-title">
+            <span>🛂 Паспорт и регистрация</span>
+            <span class="badge-ai">проверьте</span>
           </div>
+
+          <div class="field" id="passportNumField">
+            <label for="passportNum" id="passportNumLbl">Паспорт (серия и номер) <span class="req">*</span></label>
+            <input type="text" id="passportNum" placeholder="0415 123456">
+            <div class="hint" id="passportHint">РФ: 0000 000000 • РТ: 000000000 • КР/УЗБ/АРМ: AA0000000 • АЗЕР: C00000000</div>
+          </div>
+
+          <div class="field">
+            <label for="passportIssued" id="passportIssuedLbl">Кем и когда выдан документ <span class="req">*</span></label>
+            <textarea id="passportIssued" placeholder="ГУ МВД России по Красноярскому краю, 15.05.2020, код 240-001"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="regAddress">Адрес регистрации (прописка / миграционный учёт в РФ) <span class="req">*</span></label>
+            <textarea id="regAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
+          </div>
+        </div>
+
+        <!-- 2D. Водительское удостоверение -->
+        <div class="card">
+          <div class="sec-title">
+            <span>🪪 Водительское удостоверение (ВУ)</span>
+            <span class="badge-ai">проверьте</span>
+          </div>
+
+          <div class="field">
+            <label for="vuNumber">Серия и номер ВУ <span class="req">*</span></label>
+            <input type="text" id="vuNumber" placeholder="99 20 123456" autocomplete="off" required>
+            <div class="hint">РФ: 00 00 000000 • РТ/УЗБ: AA 0000000 • КР: 000000000 / AA 000000 • АРМ/АЗЕР: AA 000000</div>
+          </div>
+
           <div class="grid-2">
             <div class="field">
-              <label for="stayDocDate">Дата выдачи <span class="req">*</span></label>
-              <input type="date" id="stayDocDate">
+              <label for="vuIssueDate">Дата выдачи ВУ <span class="req">*</span></label>
+              <input type="date" id="vuIssueDate" required>
+              <div class="hint">Пункт 4a на лицевой стороне ВУ</div>
             </div>
             <div class="field">
-              <label for="stayDocExpiry" id="stayDocExpiryLbl">Действует до</label>
-              <input type="date" id="stayDocExpiry">
-              <div class="hint" id="stayDocExpiryHint">Если ВНЖ бессрочный — оставьте пустым</div>
+              <label for="vuStartYear">Год начала стажа <span class="req">*</span></label>
+              <input type="number" inputmode="numeric" id="vuStartYear" min="1960" max="2026" placeholder="2018" required>
+              <div class="hint">Графа «Стаж с ...» с обратной стороны</div>
             </div>
           </div>
-          <div id="vnjWarning" class="warn-box danger hidden"></div>
-        </div>
-      </div>
-
-      <!-- 2. Паспорт и адреса -->
-      <div class="card">
-        <div class="sec-title">3. Паспорт и адрес проживания</div>
-
-        <div class="field" id="passportNumField">
-          <label for="passportNum" id="passportNumLbl">Паспорт (серия и номер) <span class="req">*</span></label>
-          <input type="text" id="passportNum" placeholder="0415 123456">
-          <div class="hint" id="passportHint">РФ: 0000 000000 • РТ: 000000000 • КР/УЗБ/АРМ: AA0000000 • АЗЕР: C00000000</div>
         </div>
 
-        <div class="field">
-          <label for="passportIssued" id="passportIssuedLbl">Кем и когда выдан документ <span class="req">*</span></label>
-          <textarea id="passportIssued" placeholder="ГУ МВД России по Красноярскому краю, 15.05.2020, код 240-001"></textarea>
-        </div>
-
-        <div class="field">
-          <label for="regAddress">Адрес регистрации (прописка / миграционный учёт в РФ) <span class="req">*</span></label>
-          <textarea id="regAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
-        </div>
-
-        <div class="field">
-          <label class="check-row" for="sameAddressChk">
-            <input type="checkbox" id="sameAddressChk" checked>
-            <span>Фактический адрес проживания совпадает с регистрацией</span>
-          </label>
-        </div>
-
-        <div class="field hidden" id="factAddressWrap">
-          <label for="factAddress">Фактический адрес проживания <span class="req">*</span></label>
-          <textarea id="factAddress" placeholder="г. Красноярск, ул. ..., д. ..., кв. ..."></textarea>
-        </div>
-      </div>
-
-      <!-- 3. Водительское удостоверение (раздельные поля) -->
-      <div class="card">
-        <div class="sec-title">4. Водительское удостоверение (ВУ)</div>
-
-        <div class="field">
-          <label for="vuNumber">Серия и номер ВУ <span class="req">*</span></label>
-          <input type="text" id="vuNumber" placeholder="99 20 123456" autocomplete="off" required>
-          <div class="hint">РФ: 00 00 000000 • РТ/УЗБ: AA 0000000 • КР: 000000000 / AA 000000 • АРМ/АЗЕР: AA 000000</div>
-        </div>
-
-        <div class="grid-2">
+        <!-- 2E. Согласие и отправка -->
+        <div class="card">
           <div class="field">
-            <label for="vuIssueDate">Дата выдачи ВУ <span class="req">*</span></label>
-            <input type="date" id="vuIssueDate" required>
-            <div class="hint">Пункт 4a на лицевой стороне ВУ</div>
-          </div>
-          <div class="field">
-            <label for="vuStartYear">Год начала стажа <span class="req">*</span></label>
-            <input type="number" inputmode="numeric" id="vuStartYear" min="1960" max="2026" placeholder="2018" required>
-            <div class="hint">Графа «Стаж с ...» с обратной стороны</div>
+            <label class="check-row" for="opdConsent">
+              <input type="checkbox" id="opdConsent" required>
+              <span>Даю согласие на обработку и передачу персональных данных (в ГИБДД, страховые компании, МВД, суды) и спутниковый мониторинг ТС по ФЗ № 152-ФЗ <span class="req">*</span></span>
+            </label>
           </div>
         </div>
+
+        <button type="submit" id="submitBtn" class="btn-submit">✅ Отправить анкету</button>
       </div>
-
-      <!-- 4. Автомобиль и срок -->
-      <div class="card">
-        <div class="sec-title">5. Автомобиль и срок аренды</div>
-
-        <div class="field">
-          <label for="carSelection">Выберите автомобиль <span class="req">*</span></label>
-          <select id="carSelection" required>
-            <option value="">Загрузка списка свободных авто...</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="durationRaw">Срок договора аренды <span class="req">*</span></label>
-          <select id="durationRaw" required>
-            <option value="365 суток (1 год — стандартный договор)">365 суток (1 год — стандартный договор)</option>
-            <option value="180 суток (6 месяцев)">180 суток (6 месяцев)</option>
-            <option value="120 суток (4 месяца)">120 суток (4 месяца)</option>
-            <option value="90 суток (3 месяца)">90 суток (3 месяца)</option>
-            <option value="60 суток (2 месяца)">60 суток (2 месяца)</option>
-            <option value="30 суток (1 месяц)">30 суток (1 месяц)</option>
-            <option value="14 суток (2 недели)">14 суток (2 недели)</option>
-            <option value="7 суток (1 неделя)">7 суток (1 неделя)</option>
-          </select>
-        </div>
-      </div>
-
-
-
-      <!-- 6. Согласие и отправка -->
-      <div class="card">
-        <div class="field">
-          <label class="check-row" for="opdConsent">
-            <input type="checkbox" id="opdConsent" required>
-            <span>Даю согласие на обработку и передачу персональных данных (в ГИБДД, страховые компании, МВД, суды) и спутниковый мониторинг ТС по ФЗ № 152-ФЗ <span class="req">*</span></span>
-          </label>
-        </div>
-      </div>
-
-      <button type="submit" id="submitBtn" class="btn-submit">✅ Отправить анкету</button>
     </form>
 
     <div id="successCard" class="card success-card hidden">
@@ -401,19 +513,89 @@
     const FORM_TOKEN = (urlParams.get('tok') || urlParams.get('token') || '').trim();
     const PRESELECT_PLATE = (urlParams.get('plate') || '').trim().toUpperCase();
     let LINK_VERIFIED = false;
+    let currentStep = 1;
+    let ocrCompleted = false;
 
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
     const photoStore = { vu: [], pass: [], stay: [], reg: [] };
 
-    function showErr(msg) {
+    function showErr(msg, backToStep1) {
       const box = document.getElementById('errBox');
-      box.textContent = msg;
+      box.innerHTML = '';
+      const txt = document.createElement('div');
+      txt.textContent = msg;
+      box.appendChild(txt);
+      if (backToStep1 && currentStep !== 1) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'err-act';
+        btn.textContent = '← Вернуться к загрузке фото (Шаг 1)';
+        btn.onclick = () => { hideErr(); goToStep(1); };
+        box.appendChild(btn);
+      }
       box.classList.remove('hidden');
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function hideErr() { document.getElementById('errBox').classList.add('hidden'); }
+
+    function updatePhotoCountersUi() {
+      const map = [
+        ['vu', 'boxVu'],
+        ['pass', 'boxPass'],
+        ['reg', 'boxReg'],
+        ['stay', 'boxStay']
+      ];
+      let total = 0;
+      map.forEach(([k, boxId]) => {
+        const cnt = photoStore[k].length;
+        total += cnt;
+        const el = document.getElementById(boxId);
+        if (el) el.classList.toggle('has-files', cnt > 0);
+      });
+      const pill = document.getElementById('photoSummaryPill');
+      if (pill) {
+        pill.textContent = `📸 Фото: ${total} (ВУ ${photoStore.vu.length}, Пасп ${photoStore.pass.length}, Рег ${photoStore.reg.length}${photoStore.stay.length ? ', ВНЖ ' + photoStore.stay.length : ''})`;
+      }
+    }
+
+    function highlightEmptyRequiredFields() {
+      const lbg = isLbgSelected();
+      const needStay = isVnjOrRvp();
+      const ids = ['phone', 'carSelection', 'fio', 'birthDate', 'passportIssued', 'regAddress', 'vuNumber', 'vuIssueDate', 'vuStartYear'];
+      if (!lbg) ids.push('passportNum');
+      if (needStay) ids.push('stayDocNum', 'stayDocDate');
+      if (getEffectiveStayStatus().indexOf('РВП') === 0) ids.push('stayDocExpiry');
+
+      document.querySelectorAll('.needs-check').forEach(el => el.classList.remove('needs-check'));
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const val = String(el.value || '').trim();
+        if (!val) el.classList.add('needs-check');
+      });
+    }
+
+    function goToStep(stepNum) {
+      hideErr();
+      currentStep = stepNum === 2 ? 2 : 1;
+      document.getElementById('step1Pane').classList.toggle('hidden', currentStep !== 1);
+      document.getElementById('step2Pane').classList.toggle('hidden', currentStep !== 2);
+
+      const p1 = document.getElementById('stepPill1');
+      const p2 = document.getElementById('stepPill2');
+      p1.classList.toggle('active', currentStep === 1);
+      p1.classList.toggle('done', currentStep === 2);
+      p2.classList.toggle('active', currentStep === 2);
+
+      updatePhotoCountersUi();
+      if (currentStep === 2) {
+        updateCitizenshipUi();
+        highlightEmptyRequiredFields();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     function jsonpGet(paramsObj, timeoutMs) {
       return new Promise((resolve, reject) => {
@@ -438,6 +620,7 @@
 
     function showLockedScreen(msg) {
       document.getElementById('driverForm').classList.add('hidden');
+      document.getElementById('stepperBar').classList.add('hidden');
       document.getElementById('errBox').classList.add('hidden');
       if (msg) document.getElementById('lockedReason').textContent = msg;
       document.getElementById('lockedCard').classList.remove('hidden');
@@ -469,7 +652,6 @@
         LINK_VERIFIED = true;
         return true;
       } catch (e) {
-        // При временном сбое сети не блокируем страницу сразу — токен всё равно атомарно проверится при отправке
         LINK_VERIFIED = true;
         return true;
       }
@@ -500,6 +682,7 @@
             const dSel = document.getElementById('durationRaw');
             dSel.innerHTML = json.data.durations.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
           }
+          if (currentStep === 2) highlightEmptyRequiredFields();
         } else {
           sel.innerHTML = '<option value="">Не удалось загрузить авто — обновите страницу</option>';
         }
@@ -509,7 +692,7 @@
     }
 
     function escapeHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-    function escapeAttr(s) { return escapeHtml(s).replace(/"/g, '&quot;'); }
+    function escapeAttr(s) { return escapeHtml(s).split('"').join('&quot;'); }
 
     function isLbgSelected() { return document.getElementById('citizenship').value === LBG_LABEL; }
     function isRfSelected() { return document.getElementById('citizenship').value.indexOf('РФ') === 0; }
@@ -605,12 +788,23 @@
       warn.classList.add('hidden');
     }
 
-    document.getElementById('citizenship').addEventListener('change', updateCitizenshipUi);
-    document.getElementById('stayStatus').addEventListener('change', updateCitizenshipUi);
+    document.getElementById('citizenship').addEventListener('change', () => { updateCitizenshipUi(); if (currentStep === 2) highlightEmptyRequiredFields(); });
+    document.getElementById('stayStatus').addEventListener('change', () => { updateCitizenshipUi(); if (currentStep === 2) highlightEmptyRequiredFields(); });
     document.getElementById('stayDocDate').addEventListener('change', checkVnjRuleWarning);
     document.getElementById('stayDocExpiry').addEventListener('change', checkVnjRuleWarning);
     document.getElementById('sameAddressChk').addEventListener('change', (e) => {
       document.getElementById('factAddressWrap').classList.toggle('hidden', e.target.checked);
+    });
+
+    document.getElementById('step2Pane').addEventListener('input', (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains('needs-check') && String(e.target.value || '').trim()) {
+        e.target.classList.remove('needs-check');
+      }
+    });
+    document.getElementById('step2Pane').addEventListener('change', (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains('needs-check') && String(e.target.value || '').trim()) {
+        e.target.classList.remove('needs-check');
+      }
     });
 
     function compressImageFile(file) {
@@ -651,9 +845,11 @@
         div.querySelector('.thumb-del').addEventListener('click', () => {
           photoStore[key].splice(idx, 1);
           renderThumbs(key, containerId);
+          updatePhotoCountersUi();
         });
         box.appendChild(div);
       });
+      updatePhotoCountersUi();
     }
 
     function bindPhotoInput(inputId, key, thumbsId, maxFiles) {
@@ -752,21 +948,24 @@
     async function runAiAutoFillFromPhotos() {
       hideErr();
       const totalPhotos = photoStore.vu.length + photoStore.pass.length + photoStore.stay.length + photoStore.reg.length;
-      const box = document.getElementById('ocrStatusBox');
+      const box1 = document.getElementById('ocrStatusStep1');
+      const box2 = document.getElementById('ocrStatusBox');
       if (!totalPhotos) {
-        box.className = 'ocr-status err';
-        box.textContent = 'Сначала загрузите хотя бы 1 фото документа (ВУ, паспорт или прописку).';
-        box.classList.remove('hidden');
+        box1.className = 'ocr-status err';
+        box1.textContent = 'Сначала загрузите хотя бы 1 фото документа (ВУ, паспорт или прописку).';
+        box1.classList.remove('hidden');
         return;
       }
 
       const btn = document.getElementById('ocrAutoFillBtn');
+      const skipBtn = document.getElementById('skipOcrBtn');
       const oldText = btn.textContent;
       btn.disabled = true;
+      skipBtn.disabled = true;
       btn.textContent = '⏳ ИИ распознаёт документы (5–15 сек)...';
-      box.className = 'ocr-status';
-      box.textContent = '🤖 Считываем ФИО, паспорт, прописку и ВУ с ваших фото...';
-      box.classList.remove('hidden');
+      box1.className = 'ocr-status';
+      box1.textContent = '🤖 Считываем ФИО, паспорт, прописку и ВУ с ваших фото...';
+      box1.classList.remove('hidden');
 
       const ocrId = 'ocr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const bodyStr = JSON.stringify({
@@ -805,7 +1004,7 @@
             } catch (e2) {}
             ocrRes = await pollWebFormOcr(ocrId, 45000);
           }
-          if (!ocrRes) throw new Error('Не удалось дождаться ответа ИИ. Можно заполнить поля вручную.');
+          if (!ocrRes) throw new Error('Не удалось дождаться ответа ИИ — можно заполнить поля вручную на шаге 2.');
         }
 
         if (!ocrRes || !ocrRes.ok) {
@@ -814,16 +1013,29 @@
 
         const filled = applyOcrFieldsToForm(ocrRes.fields);
         const warns = Array.isArray(ocrRes.warnings) ? ocrRes.warnings : [];
-        box.className = 'ocr-status ok';
-        const baseMsg = filled > 0
-          ? `✅ Автозаполнено полей: ${filled}! Проверьте серии/номера, введите телефон, выберите авто и нажмите «Отправить анкету».`
-          : '⚠️ Текст на фото читается слабо — попробуйте сфотографировать чётче без бликов или заполните поля вручную.';
-        box.textContent = warns.length ? (baseMsg + '\n' + warns.join(' | ')) : baseMsg;
+        const missing = Array.isArray(ocrRes.missingFields) ? ocrRes.missingFields : [];
+        ocrCompleted = true;
+
+        box1.classList.add('hidden');
+        box2.className = filled > 0 ? 'ocr-status ok' : 'ocr-status warn';
+        const lines = [];
+        lines.push(filled > 0
+          ? `✅ ИИ заполнил полей: ${filled}. Введите телефон, выберите авто и проверьте данные.`
+          : '⚠️ Текст на фото читается слабо — заполните жёлтые поля вручную или вернитесь на Шаг 1 для пересъёмки.');
+        if (missing.length) lines.push('🟡 Дописать вручную (подсвечены жёлтым): ' + missing.join(', '));
+        if (warns.length) lines.push('⚠️ ' + warns.join(' | '));
+        box2.textContent = lines.join('\n');
+        box2.classList.remove('hidden');
+
+        goToStep(2);
       } catch (err) {
-        box.className = 'ocr-status err';
-        box.textContent = '⚠️ ' + (err && err.message ? err.message : String(err));
+        const msg = err && err.message ? err.message : String(err);
+        box1.className = 'ocr-status err';
+        box1.textContent = '⚠️ ' + msg + '\nВы можете нажать «Перейти к шагу 2 без автозаполнения →» и заполнить поля вручную.';
+        box1.classList.remove('hidden');
       } finally {
         btn.disabled = false;
+        skipBtn.disabled = false;
         btn.textContent = oldText;
       }
     }
@@ -872,9 +1084,15 @@
       const durationRaw = document.getElementById('durationRaw').value;
       const opdConsent = document.getElementById('opdConsent').checked;
 
+      if (!photoStore.vu.length) return showErr('На Шаге 1 не прикреплено фото водительского удостоверения (ВУ).', true);
+      if (!lbg && !photoStore.pass.length) return showErr('На Шаге 1 не прикреплено фото паспорта.', true);
+      if (needStay && !photoStore.stay.length) return showErr('На Шаге 1 не прикреплено фото ВНЖ или штампа РВП.', true);
+      if (!photoStore.reg.length) return showErr('На Шаге 1 не прикреплено фото прописки / регистрации.', true);
+
+      if (normalizePhoneLast10(phone).length < 10) return showErr('Введите корректный номер телефона (10 цифр).');
+      if (!carSelection) return showErr('Выберите автомобиль из списка.');
       if (!fio || fio.split(/\s+/).length < 2) return showErr('Введите ФИО полностью (минимум фамилия и имя).');
       if (!birthDate) return showErr('Укажите дату рождения.');
-      if (normalizePhoneLast10(phone).length < 10) return showErr('Введите корректный номер телефона (10 цифр).');
       if (needStay && !stayDocNum) return showErr('Укажите серию и номер ВНЖ или номер решения РВП.');
       if (needStay && !stayDocDate) return showErr('Укажите дату выдачи ВНЖ / РВП.');
       if (stayStatus.indexOf('РВП') === 0 && !stayDocExpiry) return showErr('Укажите срок действия РВП.');
@@ -896,11 +1114,6 @@
         return showErr('Год начала стажа не может быть позже года выдачи ВУ.');
       }
 
-      if (!carSelection) return showErr('Выберите автомобиль из списка.');
-      if (!photoStore.vu.length) return showErr('Прикрепите фото водительского удостоверения (ВУ).');
-      if (!lbg && !photoStore.pass.length) return showErr('Прикрепите фото паспорта.');
-      if (needStay && !photoStore.stay.length) return showErr('Прикрепите фото ВНЖ или штампа РВП.');
-      if (!photoStore.reg.length) return showErr('Прикрепите фото прописки / регистрации.');
       if (!opdConsent) return showErr('Необходимо дать согласие на обработку персональных данных (152-ФЗ).');
 
       const vuDetailsRaw = `${vuNumber} (выдано ${vuIssueDateRu}, стаж с ${vuStartYear} г.)`;
@@ -911,6 +1124,8 @@
       btn.textContent = '⏳ Отправка и проверка документов...';
 
       if (!FORM_TOKEN) {
+        btn.disabled = false;
+        btn.textContent = oldText;
         return showErr('Отсутствует одноразовый токен ссылки. Запросите новую персональную ссылку у арендодателя.');
       }
       const submissionId = 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
@@ -989,6 +1204,7 @@
           `Нажмите синюю кнопку ниже и нажмите <strong>«Старт»</strong> в боте, чтобы получать чеки, документы на авто и уведомления.`;
 
         document.getElementById('driverForm').classList.add('hidden');
+        document.getElementById('stepperBar').classList.add('hidden');
         document.getElementById('successCard').classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
@@ -999,6 +1215,7 @@
     });
 
     updateCitizenshipUi();
+    updatePhotoCountersUi();
     loadFormInit();
   </script>
 </body>
