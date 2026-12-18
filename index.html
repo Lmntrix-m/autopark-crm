@@ -14,7 +14,14 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    (function () {
+      var inTg = !!(window.TelegramWebviewProxy || /[?&#]tgWebApp(?:Data|Platform|Version)=/i.test(location.search + location.hash) || /Telegram/i.test(navigator.userAgent || ''));
+      if (inTg) {
+        document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+      }
+    })();
+  </script>
   <script src="./api-config.js?v=20261218_7"></script>
   <style>
     :root {
@@ -425,7 +432,7 @@
     <h1 id="userName">Автопарк CRM</h1>
     <div class="header-right">
       <span id="backendPill" class="backend-pill" onclick="openServerModal()" title="Текущий сервер">☁️ GAS</span>
-      <a href="form.html?v=20261122_1" id="btnNewForm" class="btn-new-form" title="Открыть анкету водителя">+ Анкета</a>
+      <a href="form.html?v=20261218_2step" id="btnNewForm" class="btn-new-form" title="Открыть анкету водителя">+ Анкета</a>
       <button class="btn-refresh" onclick="openServerModal()" title="Сервер и PWA">⚙️</button>
       <button class="btn-refresh" onclick="loadInitial()" title="Обновить">↻</button>
       <span id="userRole" class="role-badge">...</span>
