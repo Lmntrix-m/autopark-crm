@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Установка — Автопарк CRM</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1d4ed8;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px 12px 44px; -webkit-text-size-adjust: 100%; }
+    .wrap { max-width: 520px; margin: 0 auto; }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff; border-radius: 18px; padding: 18px 16px; margin-bottom: 12px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    }
+    .hero-top { display: flex; align-items: center; gap: 12px; }
+    .hero-ico {
+      width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,0.14);
+      display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0;
+    }
+    .hero h1 { font-size: 19px; font-weight: 800; }
+    .hero p { font-size: 12.5px; color: #cbd5e1; margin-top: 3px; line-height: 1.4; }
+    .os-pill {
+      display: inline-block; margin-top: 10px; font-size: 11.5px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.15); color: #f8fafc;
+    }
+
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px;
+      border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    .card h2 { font-size: 15.5px; font-weight: 800; margin-bottom: 8px; }
+    .desc { font-size: 13px; color: var(--muted); line-height: 1.48; margin-bottom: 12px; }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 14px; border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; text-align: center;
+    }
+    .btn-android { background: #16a34a; color: #ffffff; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25); }
+    .btn-ios { background: var(--accent); color: #ffffff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25); }
+    .btn-outline { background: #f8fafc; color: var(--text); border: 1.5px solid #cbd5e1; font-size: 13.5px; padding: 10px 12px; }
+
+    .steps { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .steps li {
+      display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: #334155;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px;
+    }
+    .num {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #ffffff;
+      font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .key-box {
+      background: #eff6ff; border: 1px dashed #60a5fa; border-radius: 11px;
+      padding: 10px 12px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.45;
+    }
+    .key-code {
+      display: block; margin-top: 6px; padding: 7px 9px; border-radius: 8px;
+      background: #ffffff; border: 1px solid #bfdbfe; font-family: ui-monospace, Menlo, monospace;
+      font-size: 12.5px; word-break: break-all; color: #1e3a8a; font-weight: 700;
+    }
+    .switch-row { display: flex; gap: 8px; margin-top: 4px; }
+    .switch-row button { flex: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-top">
+        <div class="hero-ico">🚗</div>
+        <div>
+          <h1>Автопарк CRM</h1>
+          <p>Закрытое приложение для владельца и сотрудников. Доступ строго по личному ключу.</p>
+        </div>
+      </div>
+      <div class="os-pill" id="osBadge">Определяем устройство...</div>
+    </div>
+
+    <div id="tokenDetectedBox" class="key-box hidden">
+      🔑 <strong>Ваш личный ключ доступа прикреплён к ссылке:</strong>
+      <code id="detectedKeyVal" class="key-code"></code>
+      <button type="button" class="btn btn-outline" style="margin-top:8px;" onclick="copyDetectedKey(this)">📋 Скопировать ключ для входа в .apk</button>
+    </div>
+
+    <div id="androidCard" class="card hidden">
+      <h2>🤖 Установка на Android (.apk)</h2>
+      <p class="desc">Лёгкое приложение (~3 МБ). Обновления интерфейса прилетают автоматически с сервера — перекачивать файл каждый раз не нужно.</p>
+
+      <a id="apkDownloadBtn" class="btn btn-android" href="./Autopark-CRM.apk" download="Autopark-CRM.apk">📥 Скачать Автопарк CRM (.apk)</a>
+
+      <ol class="steps">
+        <li><span class="num">1</span><span>Нажмите зелёную кнопку выше и откройте скачанный файл <strong>Autopark-CRM.apk</strong>.</span></li>
+        <li><span class="num">2</span><span>Если Android попросит разрешение на установку из браузера — включите переключатель и нажмите <strong>«Установить»</strong>.</span></li>
+        <li><span class="num">3</span><span>Откройте приложение и вставьте ваш личный ключ доступа (<code>pwa_...</code>) или ссылку от владельца.</span></li>
+      </ol>
+    </div>
+
+    <div id="iosCard" class="card hidden">
+      <h2>🍎 Установка на iPhone (без App Store)</h2>
+      <p class="desc">На iPhone CRM ставится иконкой на главный экран через <strong>Safari</strong> и работает как обычное приложение без Telegram.</p>
+
+      <a id="iosOpenCrmBtn" class="btn btn-ios" href="./index.html">🚀 Открыть CRM для установки</a>
+
+      <ol class="steps">
+        <li><span class="num">1</span><span>Откройте эту страницу именно в браузере <strong>Safari</strong> и нажмите синюю кнопку выше.</span></li>
+        <li><span class="num">2</span><span>Внизу экрана нажмите значок <strong>«Поделиться»</strong> (квадрат со стрелкой вверх) → <strong>«На экран Домой»</strong> → <strong>«Добавить»</strong>.</span></li>
+        <li><span class="num">3</span><span>Запускайте CRM по иконке с рабочего стола. Если ключ не прикреплён к ссылке — введите его в значке <strong>⚙️</strong>.</span></li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">Нужен другой вариант установки?</div>
+      <div class="switch-row">
+        <button type="button" class="btn btn-outline" onclick="showOnly('android')">🤖 Android (.apk)</button>
+        <button type="button" class="btn btn-outline" onclick="showOnly('ios')">🍎 iPhone (PWA)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APK_DOWNLOAD_URL = './Autopark-CRM.apk';
+    const CRM_INDEX_URL = './index.html';
+
+    const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+    const pwaKey = (params.get('pwa') || params.get('pwaToken') || hashParams.get('pwa') || hashParams.get('pwaToken') || '').trim();
+
+    document.getElementById('apkDownloadBtn').href = APK_DOWNLOAD_URL;
+
+    if (pwaKey) {
+      document.getElementById('tokenDetectedBox').classList.remove('hidden');
+      document.getElementById('detectedKeyVal').textContent = pwaKey;
+      document.getElementById('iosOpenCrmBtn').href = CRM_INDEX_URL + '?pwa=' + encodeURIComponent(pwaKey);
+    } else {
+      document.getElementById('iosOpenCrmBtn').href = CRM_INDEX_URL;
+    }
+
+    function showOnly(mode) {
+      document.getElementById('androidCard').classList.toggle('hidden', mode !== 'android');
+      document.getElementById('iosCard').classList.toggle('hidden', mode !== 'ios');
+    }
+
+    async function copyDetectedKey(btn) {
+      try {
+        await navigator.clipboard.writeText(pwaKey);
+        const old = btn.textContent;
+        btn.textContent = '✅ Ключ скопирован!';
+        setTimeout(() => { btn.textContent = old; }, 1600);
+      } catch (e) {
+        prompt('Скопируйте ключ доступа:', pwaKey);
+      }
+    }
+
+    (function detectOs() {
+      const ua = navigator.userAgent || '';
+      const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      const badge = document.getElementById('osBadge');
+
+      if (isIos) {
+        badge.textContent = '🍎 Обнаружен iPhone / iPad — установка через Safari (PWA)';
+        showOnly('ios');
+      } else if (isAndroid) {
+        badge.textContent = '🤖 Обнаружен Android — установка файлом .apk';
+        showOnly('android');
+      } else {
+        badge.textContent = '💻 Компьютер — выберите платформу ниже';
+        document.getElementById('androidCard').classList.remove('hidden');
+        document.getElementById('iosCard').classList.remove('hidden');
+      }
+    })();
+  </script>
+</body>
+</html>
