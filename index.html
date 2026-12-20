@@ -590,6 +590,38 @@
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
     }
 
+    /* ==================== ВОЛНА 1: КНОПКА ТГ, ЗАГРУЗКА СКАНОВ, ИИ ЧЕК/ТО ==================== */
+    .tg-pill {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(34, 197, 94, 0.22); color: #bbf7d0;
+      border: 1px solid rgba(34, 197, 94, 0.48); white-space: nowrap; cursor: pointer;
+    }
+    .tg-pill.off {
+      background: rgba(148, 163, 184, 0.18); color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.36);
+    }
+    body.role-staff .tg-pill { display: none !important; }
+    .upload-box {
+      padding: 10px 11px; border-radius: 12px; background: var(--soft-accent);
+      border: 1px dashed rgba(29, 78, 216, 0.36); margin-top: 8px;
+    }
+    .upload-file-input {
+      width: 100%; padding: 8px; border-radius: 10px;
+      border: 1px solid var(--border-strong); background: var(--card-bg); color: var(--text);
+      font-size: 12.5px;
+    }
+    .ai-result-card {
+      margin-top: 8px; padding: 10px 11px; border-radius: 12px;
+      background: rgba(22, 163, 74, 0.10); border: 1px solid rgba(22, 163, 74, 0.42);
+      font-size: 12px; line-height: 1.48;
+    }
+    .pdf-modal-link {
+      display: block; width: 100%; text-align: center; text-decoration: none;
+      padding: 10px 12px; border-radius: 11px; margin-bottom: 7px;
+      background: var(--btn); color: var(--btn-text); font-weight: 700; font-size: 13px;
+    }
+    .pdf-modal-link:last-child { margin-bottom: 0; }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -645,6 +677,7 @@
     </div>
     <div class="header-right">
       <span id="backendPill" class="backend-pill" onclick="openServerModal()" title="Текущий сервер">☁️ GAS</span>
+      <span id="tgModePill" class="tg-pill hidden" onclick="toggleTgModeQuick()" title="Включить или отключить дублирование в Telegram">✈️ ТГ: ВКЛ</span>
       <div class="header-actions-group">
         <a href="form.html?v=20261218_2step" id="btnNewForm" class="btn-new-form" title="Открыть анкету водителя">+ Анкета</a>
         <button class="btn-refresh" onclick="openServerModal()" title="Сервер и PWA">⚙️</button>
@@ -848,6 +881,16 @@
         <select id="osagoYearSelect" onchange="loadOsagoSummary()" style="flex:1;"></select>
         <button class="btn-copy" style="white-space:nowrap;" onclick="toggleOsagoCalc()">🧮 Кальк.</button>
         <button class="btn-save" id="btnSyncOsago" style="white-space:nowrap;" onclick="syncOsagoFromGmailNow(this)">🔄 Gmail</button>
+        <button class="btn-oil-done" id="btnUploadOsagoAi" style="white-space:nowrap;" onclick="toggleDocAiUploadPanel('osago')">📎 Скан</button>
+      </div>
+      <div id="osagoUploadAiPanel" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">🛡️ Загрузить полис ОСАГО (фото или PDF — ИИ обновит базу)</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="uai_osago_plate">Авто (можно оставить «Автоопределение ИИ»)</label><select id="uai_osago_plate"></select></div>
+          <div class="field-group full"><label class="field-lbl" for="uai_osago_file">Фото или PDF полиса *</label><input type="file" id="uai_osago_file" class="upload-file-input" accept="image/*,application/pdf"></div>
+          <button type="button" class="btn-oil-done btn-full" onclick="submitDocAiUpload('osago', this)">🤖 Распознать ОСАГО и сохранить</button>
+        </div>
+        <div id="uai_osago_res" class="ai-result-card hidden"></div>
       </div>
 
       <div id="osagoCalcPanel" class="card hidden">
@@ -937,8 +980,17 @@
     </div>
 
     <div id="toSection" class="hidden">
-      <div class="info-tip">
-        💡 <strong>Автообновление ТО:</strong> перешлите PDF или фото диагностической карты ЕАИСТО в бот <strong>@Documents_TS_bot</strong> — ИИ сам обновит номер карты, дату и пробег.
+      <div class="evening-bar" id="toUploadBar">
+        <button class="btn-oil-done" style="width:100%;" onclick="toggleDocAiUploadPanel('to_card')">📎 Загрузить фото / PDF карты ТО (ИИ обновит базу)</button>
+      </div>
+      <div id="toUploadAiPanel" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">📋 Загрузить диагностическую карту ТО (ЕАИСТО)</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="uai_to_plate">Авто (можно оставить «Автоопределение ИИ»)</label><select id="uai_to_plate"></select></div>
+          <div class="field-group full"><label class="field-lbl" for="uai_to_file">Фото или PDF карты ТО *</label><input type="file" id="uai_to_file" class="upload-file-input" accept="image/*,application/pdf"></div>
+          <button type="button" class="btn-oil-done btn-full" onclick="submitDocAiUpload('to_card', this)">🤖 Распознать карту ТО и сохранить</button>
+        </div>
+        <div id="uai_to_res" class="ai-result-card hidden"></div>
       </div>
       <div class="filters">
         <button class="chip active" onclick="filterTo('all', this)">По порядку парка</button>
@@ -1028,6 +1080,19 @@
       </div>
 
       <div id="srvSubLogWrap">
+        <div class="evening-bar">
+          <button class="btn-oil-done" id="btnSrvAiToggle" style="width:100%;" onclick="toggleServiceAiBox()">📸 Добавить Чек / ТО по фото (ИИ без Telegram)</button>
+        </div>
+        <div id="srvAiBox" class="card hidden">
+          <div class="pay-subhead" style="margin-top:0;">📸 Чек / ТО пакетом (ИИ сам разберёт фото и запишет детали)</div>
+          <div class="doc-edit">
+            <div class="field-group full"><label class="field-lbl" for="sai_plate">Автомобиль (или общий чек)</label><select id="sai_plate"></select></div>
+            <div class="field-group full"><label class="field-lbl" for="sai_files">Фото приборки, чека / заказ-наряда или PDF (до 6 файлов)</label><input type="file" id="sai_files" class="upload-file-input" accept="image/*,application/pdf" multiple></div>
+            <div class="field-group full"><label class="field-lbl" for="sai_note">Комментарий / работы (необязательно)</label><input type="text" id="sai_note" class="field-input" placeholder="Напр. Замена передних колодок NIBK и масла ДВС"></div>
+            <button type="button" class="btn-oil-done btn-full" onclick="submitServiceAiFromTab(this)">⚡ Распознать ИИ и записать</button>
+          </div>
+          <div id="sai_result" class="ai-result-card hidden"></div>
+        </div>
         <div class="evening-bar">
           <select id="srvCarFilter" onchange="loadServiceLog()" style="flex:1;"></select>
           <select id="srvSourceFilter" onchange="renderServiceLog()" style="flex:0.8;">
@@ -1154,6 +1219,16 @@
         <button type="button" class="btn-copy" onclick="testBackendPing(this)">🔌 Проверить (ping)</button>
         <button type="button" class="btn-oil-done" onclick="saveServerSettings()">💾 Сохранить</button>
       </div>
+      <div class="expand-panel hidden" id="tgModeModalBlock" style="margin-top:12px;">
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">✈️ Режим Telegram-уведомлений</div>
+        <label class="check-row" for="srv_tg_chk" style="padding:2px 0;">
+          <input type="checkbox" id="srv_tg_chk" checked onchange="setTgModeFromModal(this)">
+          <span><strong>Дублировать уведомления и PDF в Telegram</strong></span>
+        </label>
+        <div style="font-size:11.5px;color:var(--hint);line-height:1.42;margin-top:4px;">
+          Если выключить — бот остаётся в резерве, но автоматические сообщения и копии PDF в ваш Telegram не уходят: всё работает прямо внутри приложения.
+        </div>
+      </div>
       <div class="expand-panel" style="margin-top:12px;">
         <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">📲 Установка как приложение (PWA)</div>
         <div id="pwaInstallHint" style="font-size:11.5px;color:var(--hint);line-height:1.45;margin-bottom:8px;">
@@ -1161,6 +1236,18 @@
         </div>
         <button type="button" id="btnPwaInstall" class="btn-tg" style="width:100%;" onclick="triggerPwaInstall()">📲 Установить приложение (PWA)</button>
       </div>
+    </div>
+  </div>
+
+  <div id="pdfResultModal" class="crm-modal-backdrop hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="crm-modal-box" style="max-width:380px;">
+      <div class="card-top" style="margin-bottom:8px;">
+        <span id="pdfModalTitle" style="font-weight:700;font-size:15px;">📄 Готовые документы PDF</span>
+        <button type="button" class="btn-mini" onclick="document.getElementById('pdfResultModal').classList.add('hidden')">✕</button>
+      </div>
+      <div id="pdfModalSub" class="meta" style="margin-bottom:10px;">Нажмите на любой файл, чтобы открыть, сохранить или отправить:</div>
+      <div id="pdfModalLinks"></div>
+      <button type="button" class="btn-copy" style="width:100%;margin-top:10px;" onclick="document.getElementById('pdfResultModal').classList.add('hidden')">Закрыть</button>
     </div>
   </div>
 
@@ -1238,6 +1325,7 @@
     let fleetPartsData = null;
     let currentServiceSubtab = 'log';
     let currentFleetPartsFilter = 'active';
+    let currentTgEnabled = true;
     const PARTS_DEFAULT_PLANS = {
       'колодки передние': { km: 30000, m: 0 },
       'колодки задние': { km: 50000, m: 0 },
@@ -1467,6 +1555,183 @@
       if (!json || typeof json !== 'object') throw new Error('Сервер вернул пустой ответ.');
       if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
       return json.data;
+    }
+
+    function readFileForUpload(file, maxDim) {
+      return new Promise((resolve, reject) => {
+        if (!file) return reject(new Error('Файл не выбран.'));
+        const mime = String(file.type || '').toLowerCase();
+        const isImg = mime.startsWith('image/') && mime !== 'image/gif';
+        if (!isImg) {
+          if (file.size > 8 * 1024 * 1024) {
+            return reject(new Error(`Файл «${file.name}» больше 8 МБ.`));
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = String(reader.result || '');
+            const b64 = res.includes(',') ? res.split(',')[1] : res;
+            resolve({ name: file.name || 'document.pdf', mimeType: file.type || 'application/pdf', base64: b64 });
+          };
+          reader.onerror = () => reject(new Error('Не удалось прочитать файл.'));
+          reader.readAsDataURL(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const limit = maxDim || 1600;
+              let w = img.width, h = img.height;
+              if (w > limit || h > limit) {
+                if (w >= h) { h = Math.round(h * limit / w); w = limit; }
+                else { w = Math.round(w * limit / h); h = limit; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+              const b64 = dataUrl.split(',')[1];
+              const baseName = (file.name || 'photo.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+              resolve({ name: baseName, mimeType: 'image/jpeg', base64: b64 });
+            } catch (e) {
+              const res = String(reader.result || '');
+              resolve({ name: file.name || 'photo.jpg', mimeType: file.type || 'image/jpeg', base64: res.includes(',') ? res.split(',')[1] : res });
+            }
+          };
+          img.onerror = () => {
+            const res = String(reader.result || '');
+            resolve({ name: file.name || 'photo.jpg', mimeType: file.type || 'image/jpeg', base64: res.includes(',') ? res.split(',')[1] : res });
+          };
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error('Не удалось прочитать фото.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function callApiPost(action, bodyObj, timeoutMs) {
+      const uploadId = 'up_' + Date.now() + '_' + Math.floor(Math.random() * 90000 + 10000);
+      const initData = resolveInitData();
+      const pwaToken = (!initData && window.CRM_API_CONFIG) ? window.CRM_API_CONFIG.getPwaToken() : '';
+      const fullPayload = Object.assign({}, bodyObj || {}, {
+        action,
+        uploadId,
+        initData: initData || undefined,
+        pwaToken: pwaToken || undefined
+      });
+      const jsonStr = JSON.stringify(fullPayload);
+      const url = getActiveApiUrl();
+
+      // 1) Основной POST (text/plain = без CORS preflight OPTIONS)
+      let directErr = null;
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 55000) : null;
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            credentials: 'omit',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: jsonStr,
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          const text = await resp.text();
+          const parsed = JSON.parse(text);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Пустой ответ сервера.');
+          if (!parsed.ok) throw new Error(parsed.error || 'Ошибка сервера');
+          return parsed.data;
+        } finally { if (timer) clearTimeout(timer); }
+      } catch (e) {
+        directErr = e;
+      }
+
+      // 2) Страховка для строгих WebView: проверяем кэш (вдруг 1-й POST уже дошёл), иначе шлём no-cors + поллинг
+      const checkOnce = async () => {
+        try { return await callApi('checkAppUpload', { uploadId }, 10000); }
+        catch (e) { return { found: false }; }
+      };
+
+      let chk = await checkOnce();
+      if (!chk || !chk.found) {
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            credentials: 'omit',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: jsonStr
+          });
+        } catch (eNoCors) {}
+      }
+
+      const deadline = Date.now() + (timeoutMs || 50000);
+      while (Date.now() < deadline) {
+        if (!chk || !chk.found) {
+          await new Promise(r => setTimeout(r, 1600));
+          chk = await checkOnce();
+        }
+        if (chk && chk.found && chk.response) {
+          if (!chk.response.ok) throw new Error(chk.response.error || 'Ошибка сервера');
+          return chk.response.data;
+        }
+      }
+      throw directErr || new Error('Превышено время ожидания загрузки файла.');
+    }
+
+    function showGeneratedPdfsModal(title, files, subtitle) {
+      if (!Array.isArray(files) || !files.length) return;
+      const modal = document.getElementById('pdfResultModal');
+      if (!modal) return;
+      document.getElementById('pdfModalTitle').textContent = title || '📄 Готовые документы PDF';
+      document.getElementById('pdfModalSub').textContent = subtitle || 'Файлы сохранены на Google Диске — можно открыть, скачать или переслать прямо отсюда:';
+      document.getElementById('pdfModalLinks').innerHTML = files.map(f =>
+        `<a class="pdf-modal-link" href="${escapeHtml(f.url)}" target="_blank" rel="noopener">${escapeHtml(f.label || f.name || 'Открыть PDF')}</a>`
+      ).join('');
+      modal.classList.remove('hidden');
+    }
+
+    function updateTgModeUi() {
+      const isAdmin = !!(currentUser && currentUser.role === 'admin');
+      const pill = document.getElementById('tgModePill');
+      if (pill) {
+        pill.classList.toggle('hidden', !isAdmin);
+        pill.classList.toggle('off', !currentTgEnabled);
+        pill.textContent = currentTgEnabled ? '✈️ ТГ: ВКЛ' : '🔕 ТГ: ВЫКЛ';
+      }
+      const mBlk = document.getElementById('tgModeModalBlock');
+      const mChk = document.getElementById('srv_tg_chk');
+      if (mBlk) mBlk.classList.toggle('hidden', !isAdmin);
+      if (mChk) mChk.checked = !!currentTgEnabled;
+    }
+
+    async function applyTgModeSwitch(nextEnabled) {
+      try {
+        const res = await callApi('setTgMode', { enabled: nextEnabled ? 'true' : 'false' }, 15000);
+        currentTgEnabled = !!(res && res.tgEnabled);
+        updateTgModeUi();
+        notifyUser(res && res.message ? res.message : (currentTgEnabled ? '✈️ Telegram включён.' : '🔕 Telegram выключен.'));
+      } catch (err) {
+        updateTgModeUi();
+        showError(err);
+      }
+    }
+
+    async function toggleTgModeQuick() {
+      const next = !currentTgEnabled;
+      const msg = next
+        ? 'Включить дублирование уведомлений и PDF в Telegram?'
+        : 'Отключить автоматические уведомления и копии PDF в Telegram?
+
+Бот останется в резерве, а все PDF, чеки и документы будут работать прямо в приложении.';
+      if (!(await askConfirm(msg))) return;
+      await applyTgModeSwitch(next);
+    }
+
+    async function setTgModeFromModal(chk) {
+      await applyTgModeSwitch(!!chk.checked);
     }
 
     function showError(err) {
@@ -1713,6 +1978,8 @@
 
         currentUser = data.user;
         allCars = data.cars || [];
+        currentTgEnabled = (data.tgEnabled !== false);
+        updateTgModeUi();
 
         const isAdminRole = currentUser.role === 'admin';
         document.body.classList.toggle('role-admin', isAdminRole);
@@ -1833,12 +2100,20 @@
           ? '<span class="part-dot overdue"></span>'
           : (ps.soon > 0 ? '<span class="part-dot soon"></span>' : '');
 
+        const canSrvAi = canPartsEdit;
+        const canCarDocAi = hasPerm('osago_to_edit');
         if (canFleetEdit || canAddExpense || canPartsView) {
           editHtml += `<div class="actions">
             ${canFleetEdit ? `<button class="btn-copy js-car-toggle" style="flex:0.85;">✏️ ТС</button>` : ''}
             ${canAddExpense ? `<button class="btn-warn js-exp-toggle" style="flex:1;">🔧 Расход</button>` : ''}
             ${canPartsView ? `<button class="btn-copy js-parts-toggle" style="flex:1.05;">🔩 Детали${partsBadgeTxt}${partsDotHtml}</button>` : ''}
             ${canFleetEdit ? `<button class="btn-tg js-gps-toggle" style="flex:0.85;">🛰️ GPS${hasGps ? ' ✓' : ''}</button>` : ''}
+          </div>`;
+        }
+        if (canSrvAi || canCarDocAi) {
+          editHtml += `<div class="actions" style="margin-top:6px;">
+            ${canSrvAi ? `<button class="btn-oil-done js-srvai-toggle" style="flex:1.2;">📸 Чек / ТО (ИИ)</button>` : ''}
+            ${canCarDocAi ? `<button class="btn-copy js-docai-toggle" style="flex:1;">📎 Док ТС (ИИ)</button>` : ''}
           </div>`;
         }
 
@@ -1871,6 +2146,39 @@
 
         if (canPartsView) {
           editHtml += `<div class="expand-panel hidden js-parts-panel"></div>`;
+        }
+        if (canSrvAi) {
+          editHtml += `
+            <div class="expand-panel hidden js-srvai-panel">
+              <div class="pay-subhead" style="margin-top:0;">📸 Чек / ТО по фото (${escapeHtml(c.plate)}) — ИИ без Telegram</div>
+              <div class="doc-edit">
+                <div class="field-group full"><label class="field-lbl" for="${ep}aifiles">Фото приборки, чека / заказ-наряда или PDF (до 6)</label><input type="file" id="${ep}aifiles" class="upload-file-input" accept="image/*,application/pdf" multiple></div>
+                <div class="field-group full"><label class="field-lbl" for="${ep}ainote">Комментарий / что сделали (необязательно)</label><input type="text" id="${ep}ainote" class="field-input" placeholder="Напр. Замена передних колодок NIBK / масла"></div>
+                <button type="button" class="btn-oil-done btn-full js-srvai-save">⚡ Распознать ИИ и записать</button>
+              </div>
+              <div class="ai-result-card hidden js-srvai-res"></div>
+            </div>`;
+        }
+        if (canCarDocAi) {
+          editHtml += `
+            <div class="expand-panel hidden js-docai-panel">
+              <div class="pay-subhead" style="margin-top:0;">📎 Загрузить скан / PDF документа (${escapeHtml(c.plate)})</div>
+              <div class="doc-edit">
+                <div class="field-group full">
+                  <label class="field-lbl" for="${ep}doctype">Тип документа</label>
+                  <select id="${ep}doctype">
+                    <option value="auto">🤖 Автоопределение (ИИ)</option>
+                    <option value="osago">🛡️ Полис ОСАГО</option>
+                    <option value="to_card">📋 Диагностическая карта ТО</option>
+                    <option value="sts">🪪 СТС</option>
+                    <option value="taxi_permit">🚕 Разрешение на такси</option>
+                  </select>
+                </div>
+                <div class="field-group full"><label class="field-lbl" for="${ep}docfile">Фото или PDF файла *</label><input type="file" id="${ep}docfile" class="upload-file-input" accept="image/*,application/pdf"></div>
+                <button type="button" class="btn-save btn-full js-docai-save">🤖 Распознать и обновить авто</button>
+              </div>
+              <div class="ai-result-card hidden js-docai-res"></div>
+            </div>`;
         }
 
         if (canFleetEdit) {
@@ -1935,6 +2243,8 @@
           car: card.querySelector('.js-car-panel'),
           exp: card.querySelector('.js-exp-panel'),
           parts: card.querySelector('.js-parts-panel'),
+          srvai: card.querySelector('.js-srvai-panel'),
+          docai: card.querySelector('.js-docai-panel'),
           gps: card.querySelector('.js-gps-panel')
         };
         const toggleCarPanel = (key) => {
@@ -1994,6 +2304,18 @@
             if (wasHidden && panels.parts) {
               loadCarPartsPanel(c, panels.parts, pp, ep, canPartsEdit, canAddExpense, () => toggleCarPanel('exp'));
             }
+          });
+        }
+        if (canSrvAi) {
+          card.querySelector('.js-srvai-toggle').addEventListener('click', () => toggleCarPanel('srvai'));
+          card.querySelector('.js-srvai-save').addEventListener('click', (e) => {
+            submitServiceAiCommon(c.plate, ep + 'aifiles', ep + 'ainote', card.querySelector('.js-srvai-res'), e.target, true);
+          });
+        }
+        if (canCarDocAi) {
+          card.querySelector('.js-docai-toggle').addEventListener('click', () => toggleCarPanel('docai'));
+          card.querySelector('.js-docai-save').addEventListener('click', (e) => {
+            submitCarDocAiCommon(c.plate, document.getElementById(ep + 'doctype').value, ep + 'docfile', card.querySelector('.js-docai-res'), e.target);
           });
         }
       });
@@ -3937,7 +4259,12 @@
       const old = activeBtn.textContent; activeBtn.textContent = sendPdfs ? 'Формируем 3 PDF...' : 'Создаём файл...'; activeBtn.disabled = true; if (otherBtn) otherBtn.disabled = true;
       try {
         const res = await callApi(sendPdfs ? 'updateDriverDocs' : 'createDriverFile', { row: driver.row, issueDate, issueTime, contractNo, createPersonalFile: createFile ? 'true' : 'false', sendPdfs: sendPdfs ? 'true' : 'false' }, 45000);
-        notifyUser(sendPdfs ? `✅ Договор № ${res.contractNo} и 3 PDF отправлены!` : `✅ Личный файл создан!`);
+        notifyUser(sendPdfs
+          ? `✅ Договор № ${res.contractNo} и PDF сформированы${currentTgEnabled ? ' (и отправлены в Telegram)' : ''}!`
+          : `✅ Личный файл создан!`);
+        if (sendPdfs && res && Array.isArray(res.pdfFiles) && res.pdfFiles.length) {
+          showGeneratedPdfsModal(`📄 Договор № ${res.contractNo} (${driver.plate || 'ТС'})`, res.pdfFiles);
+        }
         await loadInitial();
       } catch (err) { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) otherBtn.disabled = false; showError(err); }
     }
@@ -3945,7 +4272,14 @@
     async function returnDriverCar(driver, btn) {
       if (!(await askConfirm(`Оформить возврат авто ${driver.plate || ''} от водителя ${driver.name || ''}?`))) return;
       const old = btn.textContent; btn.textContent = 'Формируем Акт возврата...'; btn.disabled = true;
-      try { await callApi('returnCar', { row: driver.row }, 30000); notifyUser(`✅ Автомобиль ${driver.plate} сдан!`); await loadInitial(); }
+      try {
+        const res = await callApi('returnCar', { row: driver.row }, 30000);
+        notifyUser(`✅ Автомобиль ${driver.plate} сдан!`);
+        if (res && Array.isArray(res.pdfFiles) && res.pdfFiles.length) {
+          showGeneratedPdfsModal(`📋 Акт возврата (${driver.plate || 'ТС'})`, res.pdfFiles);
+        }
+        await loadInitial();
+      }
       catch (err) { btn.textContent = old; btn.disabled = false; showError(err); }
     }
 
@@ -3969,6 +4303,7 @@
       const acts = (data && data.acts) || [];
       const folderUrl = (data && data.photoFolderUrl) || '';
 
+      const uid = 'dupl_' + driver.row + '_' + Math.floor(Math.random() * 10000);
       const renderItems = (items, emptyText) => {
         if (!items.length) return `<div class="dossier-empty">${escapeHtml(emptyText)}</div>`;
         return items.map(it => {
@@ -3976,12 +4311,15 @@
           const sendBtn = isSheet
             ? ''
             : `<button type="button" class="btn-mini js-dos-one" data-fid="${escapeHtml(it.fileId)}" title="Отправить файл в Telegram">✈️</button>`;
+          const delBtn = it.isCustomUpload
+            ? `<button type="button" class="btn-mini js-dos-del" data-rec="${escapeHtml(it.recId || '')}" data-fid="${escapeHtml(it.fileId || '')}" title="Удалить загруженный файл">🗑</button>`
+            : '';
           return `
             <div class="dossier-item">
               <a class="dossier-link" href="${escapeHtml(it.url)}" target="_blank" rel="noopener">
                 ${it.badge ? `<span class="dossier-badge">${escapeHtml(it.badge)}</span>` : ''}${escapeHtml(it.name)}${it.dateRu ? `<span class="dossier-date">${escapeHtml(it.dateRu)}</span>` : ''}
               </a>
-              ${sendBtn}
+              <div style="display:flex;gap:4px;flex-shrink:0;">${sendBtn}${delBtn}</div>
             </div>`;
         }).join('');
       };
@@ -3991,14 +4329,44 @@
         : '';
 
       panel.innerHTML = `
+        <div class="upload-box" style="margin-top:0;margin-bottom:10px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--btn);margin-bottom:6px;">📎 Приложить скан / фото подписанного документа</div>
+          <div class="doc-edit" style="margin-top:0;">
+            <div class="field-group full">
+              <label class="field-lbl" for="${uid}_cat">Что прикладываем?</label>
+              <select id="${uid}_cat">
+                <option value="signed_contract">✍️ Подписанный договор</option>
+                <option value="signed_act_issue">✍️ Подписанный акт выдачи</option>
+                <option value="signed_act_return">✍️ Подписанный акт возврата</option>
+                <option value="signed_opd">🔐 Подписанное согласие ОПД / ОСАГО</option>
+                <option value="driver_photo">📷 Фото документов водителя (паспорт / ВУ / ВНЖ)</option>
+                <option value="other_doc">📎 Прочий документ / расписка / фото</option>
+              </select>
+            </div>
+            <div class="field-group full">
+              <label class="field-lbl" for="${uid}_title">Подпись (необязательно)</label>
+              <input type="text" id="${uid}_title" class="field-input" placeholder="Напр. Стр. с подписями / Расписка залог">
+            </div>
+            <div class="field-group full">
+              <label class="field-lbl" for="${uid}_files">Фото (камера / галерея) или PDF (можно несколько страниц)</label>
+              <input type="file" id="${uid}_files" class="upload-file-input" accept="image/*,application/pdf" multiple>
+            </div>
+            <label class="check-row" for="${uid}_act" style="padding:2px 0;">
+              <input type="checkbox" id="${uid}_act" checked>
+              <span>Обновить активную ссылку в карточке и docs.html (для договора / акта выдачи)</span>
+            </label>
+            <button type="button" class="btn-oil-done btn-full js-dos-upload">⬆️ Приложить документ в досье</button>
+          </div>
+        </div>
+
         <div class="dossier-group">
           <div class="dossier-head"><span>📄 1. Договор (${contracts.length})</span></div>
           ${renderItems(contracts, 'Файлы договора пока не найдены')}
         </div>
         <div class="dossier-group">
-          <div class="dossier-head"><span>📷 2. Фото водителя (${photos.length})</span></div>
+          <div class="dossier-head"><span>📷 2. Фото и прочие сканы (${photos.length})</span></div>
           ${folderBtnHtml}
-          ${renderItems(photos, 'Фото документов ещё не загружены — можно закинуть через /docs в боте')}
+          ${renderItems(photos, 'Фото и сканы ещё не загружены — приложите выше')}
         </div>
         <div class="dossier-group">
           <div class="dossier-head"><span>📋 3. Акты выдачи / возврата / ОПД (${acts.length})</span></div>
@@ -4009,6 +4377,53 @@
           <button type="button" class="btn-tg js-dos-send" data-scope="photos">📷 Фото в TG</button>
           <button type="button" class="btn-copy btn-full js-dos-reload">↻ Обновить список файлов</button>
         </div>`;
+
+      panel.querySelector('.js-dos-upload').addEventListener('click', async (ev) => {
+        const btn = ev.target;
+        const fInput = document.getElementById(uid + '_files');
+        const filesList = fInput && fInput.files ? Array.from(fInput.files) : [];
+        if (!filesList.length) return notifyUser('Сначала выберите фото или PDF-файл.');
+        if (filesList.length > 8) return notifyUser('За один раз можно приложить до 8 файлов.');
+
+        const old = btn.textContent;
+        btn.textContent = `Загружаем (${filesList.length})...`;
+        btn.disabled = true;
+        try {
+          const encoded = [];
+          for (const f of filesList) {
+            encoded.push(await readFileForUpload(f, 1600));
+          }
+          const res = await callApiPost('uploadDriverDoc', {
+            row: driver.row,
+            plate: driver.plate || '',
+            driverName: driver.name || '',
+            contractNo: driver.contractNo || '',
+            docCategory: document.getElementById(uid + '_cat').value,
+            docTitle: document.getElementById(uid + '_title').value.trim(),
+            updateActiveLink: document.getElementById(uid + '_act').checked,
+            files: encoded
+          }, 55000);
+          notifyUser(`✅ Загружено в досье: ${res.count || encoded.length} файл(ов)!${res.updatedActiveLink ? '\n🔗 Активная ссылка в досье и docs.html обновлена.' : ''}`);
+          await loadDriverDossier(driver, panel);
+        } catch (err) {
+          showError(err);
+        } finally {
+          btn.textContent = old;
+          btn.disabled = false;
+        }
+      });
+
+      panel.querySelectorAll('.js-dos-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!(await askConfirm('Удалить этот загруженный документ (отправится в корзину Google Диска)?'))) return;
+          btn.disabled = true;
+          try {
+            await callApi('deleteUploadedDriverDoc', { recId: btn.dataset.rec || '', fileId: btn.dataset.fid || '' }, 15000);
+            notifyUser('🗑 Документ удалён.');
+            await loadDriverDossier(driver, panel);
+          } catch (err) { btn.disabled = false; showError(err); }
+        });
+      });
 
       panel.querySelectorAll('.js-dos-one').forEach(btn => {
         btn.addEventListener('click', () => sendDriverDossierToTg(driver, 'single', btn, btn.dataset.fid));
@@ -4482,6 +4897,30 @@ function buildStaffPwaShareText(name, url) {
         const canPE = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('service_bot') || hasPerm('finance');
         btnPartsQuickAdd.classList.toggle('hidden', !canPE);
       }
+      const saiPlate = document.getElementById('sai_plate');
+      if (saiPlate) {
+        const prev = saiPlate.value;
+        saiPlate.innerHTML = allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('') +
+          '<option value="ОБЩИЕ">ОБЩИЕ (общий чек / покупка без авто)</option>';
+        if (prev) saiPlate.value = prev;
+      }
+      ['uai_osago_plate', 'uai_to_plate'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = '<option value="">🤖 Автоопределение по фото / PDF (ИИ)</option>' +
+          allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('');
+        if (prev) el.value = prev;
+      });
+      const btnSrvAiToggle = document.getElementById('btnSrvAiToggle');
+      if (btnSrvAiToggle) {
+        const canSA = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('service_bot') || hasPerm('finance');
+        btnSrvAiToggle.classList.toggle('hidden', !canSA);
+      }
+      const btnUploadOsagoAi = document.getElementById('btnUploadOsagoAi');
+      if (btnUploadOsagoAi) btnUploadOsagoAi.classList.toggle('hidden', !hasPerm('osago_to_edit'));
+      const toUploadBar = document.getElementById('toUploadBar');
+      if (toUploadBar) toUploadBar.classList.toggle('hidden', !hasPerm('osago_to_edit'));
     }
 
     async function sendDriverPack6Now(driver, btn) {
@@ -5159,6 +5598,155 @@ function buildStaffPwaShareText(name, url) {
       });
     }
 
+    /* ==================== ВОЛНА 1: ИИ «📸 ЧЕК / ТО» И «📎 СКАН ДОКУМЕНТА ТС» В ПРИЛОЖЕНИИ ==================== */
+
+    function toggleServiceAiBox() {
+      const box = document.getElementById('srvAiBox');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function toggleDocAiUploadPanel(docType) {
+      const id = docType === 'osago' ? 'osagoUploadAiPanel' : 'toUploadAiPanel';
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    async function submitServiceAiFromTab(btn) {
+      const plate = (document.getElementById('sai_plate') || {}).value || 'ОБЩИЕ';
+      await submitServiceAiCommon(plate, 'sai_files', 'sai_note', document.getElementById('sai_result'), btn, false);
+    }
+
+    async function submitServiceAiCommon(plate, filesInputId, noteInputId, resBox, btn, fromCarCard) {
+      const fInput = document.getElementById(filesInputId);
+      const noteEl = document.getElementById(noteInputId);
+      const filesList = fInput && fInput.files ? Array.from(fInput.files) : [];
+      const note = noteEl ? noteEl.value.trim() : '';
+
+      if (!filesList.length && !note) {
+        return notifyUser('Прикрепите фото/PDF чека или приборки либо введите описание работ.');
+      }
+      if (filesList.length > 6) {
+        return notifyUser('За один пакет можно отправить до 6 файлов.');
+      }
+
+      const old = btn.textContent;
+      btn.textContent = filesList.length ? '🤖 ИИ разбирает фото...' : 'Сохраняем...';
+      btn.disabled = true;
+      if (resBox) {
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = '⏳ Отправляем фото и запускаем ИИ-разбор...';
+      }
+
+      try {
+        const encoded = [];
+        for (const f of filesList) {
+          encoded.push(await readFileForUpload(f, 1600));
+        }
+
+        const res = await callApiPost('submitServiceAppAi', {
+          plate: plate || 'ОБЩИЕ',
+          note,
+          files: encoded
+        }, 65000);
+
+        if (fInput) fInput.value = '';
+        if (noteEl) noteEl.value = '';
+
+        const partsLines = Array.isArray(res.recordedParts) && res.recordedParts.length
+          ? '<br>🔩 <strong>В «Ресурс деталей»:</strong> ' + res.recordedParts.map(rp => {
+              let s = escapeHtml(rp.partName) + (rp.partBrand ? ` (${escapeHtml(rp.partBrand)})` : '');
+              if (rp.closedPrevious) {
+                const cp = rp.closedPrevious;
+                const ps = [];
+                if (cp.servedKm !== null && cp.servedKm !== undefined) ps.push(`${Number(cp.servedKm).toLocaleString('ru-RU')} км`);
+                if (cp.servedAgeLabel && cp.servedAgeLabel !== '—') ps.push(cp.servedAgeLabel);
+                if (ps.length) s += ` <em>(прошлая: ${escapeHtml(ps.join(' / '))})</em>`;
+              }
+              return s;
+            }).join('; ')
+          : '';
+
+        const fileLinksHtml = Array.isArray(res.files) && res.files.length
+          ? '<div class="fine-links">' + res.files.map(f =>
+              `<a class="fine-link" href="${escapeHtml(f.url)}" target="_blank" rel="noopener">📎 ${escapeHtml(f.name)}</a>`
+            ).join('') + '</div>'
+          : '';
+
+        if (resBox) {
+          resBox.classList.remove('hidden');
+          resBox.innerHTML =
+            `<strong>✅ Записано в «Сервисную книжку» (${escapeHtml(res.plate)})</strong><br>` +
+            `📅 ${escapeHtml(res.dateRu || '—')}` +
+            (res.mileage ? ` • 🛣️ <strong>${fmtKm(res.mileage)}</strong>` : '') +
+            (res.amount > 0 ? ` • 💰 <strong>${fmtMoney(res.amount)} ₽</strong> (в Расходах)` : '') +
+            (res.engineOil ? `<br>🛢️ <strong>Масло ДВС обновлено</strong>${res.nextEngineOilKm ? ' (след. на ' + fmtKm(res.nextEngineOilKm) + ')' : ''}` : '') +
+            (res.atfOil ? '<br>⚙️ <strong>Масло АКПП зафиксировано</strong>' : '') +
+            `<br>🔧 ${escapeHtml(res.works || '—')}` +
+            partsLines +
+            fileLinksHtml;
+        }
+
+        notifyUser(`✅ Чек / ТО по ${res.plate} распознан и записан!`);
+        if (!fromCarCard) await loadServiceLog();
+      } catch (err) {
+        if (resBox) resBox.classList.add('hidden');
+        showError(err);
+      } finally {
+        btn.textContent = old;
+        btn.disabled = false;
+      }
+    }
+
+    async function submitDocAiUpload(expectedType, btn) {
+      const isOsago = expectedType === 'osago';
+      const plate = (document.getElementById(isOsago ? 'uai_osago_plate' : 'uai_to_plate') || {}).value || '';
+      const fileId = isOsago ? 'uai_osago_file' : 'uai_to_file';
+      const resBox = document.getElementById(isOsago ? 'uai_osago_res' : 'uai_to_res');
+      await submitCarDocAiCommon(plate, expectedType, fileId, resBox, btn);
+    }
+
+    async function submitCarDocAiCommon(plate, expectedType, fileInputId, resBox, btn) {
+      const fInput = document.getElementById(fileInputId);
+      const file = fInput && fInput.files && fInput.files[0] ? fInput.files[0] : null;
+      if (!file) return notifyUser('Сначала выберите фото или PDF документа.');
+
+      const old = btn.textContent;
+      btn.textContent = '🤖 ИИ распознаёт...';
+      btn.disabled = true;
+      if (resBox) {
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = '⏳ Отправляем файл и считываем реквизиты через Gemini...';
+      }
+
+      try {
+        const encoded = await readFileForUpload(file, 1800);
+        const res = await callApiPost('uploadCarDocAi', {
+          plate: plate || '',
+          expectedType: expectedType || 'auto',
+          file: encoded
+        }, 60000);
+
+        if (fInput) fInput.value = '';
+        if (resBox) {
+          resBox.classList.remove('hidden');
+          resBox.innerHTML =
+            `<strong>✅ ${escapeHtml(res.docTypeTitle || 'Документ')} обновлён (${escapeHtml(res.plate)})</strong><br>` +
+            `• Номер: <strong>${escapeHtml(res.newDocNumber || '—')}</strong><br>` +
+            `• Срок / дата: ${escapeHtml(res.oldExpiryRu || '—')} → <strong>${escapeHtml(res.newExpiryRu || '—')}</strong>` +
+            (res.mileageUpdated && res.mileageKm > 0 ? `<br>• Пробег обновлён: <strong>${fmtKm(res.mileageKm)}</strong>` : '') +
+            (res.driveUrl ? `<div class="fine-links"><a class="fine-link" href="${escapeHtml(res.driveUrl)}" target="_blank" rel="noopener">📁 Открыть файл на Диске</a></div>` : '');
+        }
+        notifyUser(`✅ ${res.docTypeTitle || 'Документ'} по ${res.plate} обновлён!`);
+        await loadInitial();
+      } catch (err) {
+        if (resBox) resBox.classList.add('hidden');
+        showError(err);
+      } finally {
+        btn.textContent = old;
+        btn.disabled = false;
+      }
+    }
+
     function updateBackendPillUi() {
       const pill = document.getElementById('backendPill');
       if (!pill || !window.CRM_API_CONFIG) return;
@@ -5184,6 +5772,7 @@ function buildStaffPwaShareText(name, url) {
       document.getElementById('srv_sh_tok').value = st.selfhostToken || '';
       document.getElementById('srvPingResult').classList.add('hidden');
       onServerModeChange();
+      updateTgModeUi();
       document.getElementById('serverModal').classList.remove('hidden');
     }
 
