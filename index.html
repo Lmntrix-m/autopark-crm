@@ -751,8 +751,9 @@
 
     <div id="driversSection" class="hidden">
       <div class="evening-bar" id="driversEveningBar">
-        <button class="btn-evening" id="btnEveningNow" onclick="runEveningSummaryNow(this)">🌙 Сводка «Кто не оплатил сегодня?» → в Telegram</button>
+        <button class="btn-evening" id="btnEveningNow" onclick="toggleEveningSummaryPanel(this)">🌙 Кто не оплатил сегодня? (в приложении)</button>
       </div>
+      <div id="eveningSummaryPanel" class="card hidden"></div>
       <div class="filters">
         <button class="chip active" onclick="filterDrivers('all', this)">Все</button>
         <button class="chip" onclick="filterDrivers('ездит', this)">Ездит</button>
@@ -841,7 +842,18 @@
 
     <div id="finesSection" class="hidden">
       <div class="evening-bar">
-        <button class="btn-evening" id="btnSyncFines" onclick="syncFinesFromGmailNow(this)">🔄 Проверить новые штрафы ГИБДД в Gmail (14 дн.)</button>
+        <button class="btn-evening" id="btnSyncFines" style="flex:1.2;" onclick="syncFinesFromGmailNow(this)">🔄 Gmail (14 дн.)</button>
+        <button class="btn-oil-done" style="flex:1;white-space:nowrap;" onclick="toggleFineScreenUploadPanel()">📸 Скан штрафа (ИИ)</button>
+      </div>
+      <div id="fineScreenUploadPanel" class="card hidden">
+        <div class="pay-subhead" style="margin-top:0;">📸 Добавить штраф по скриншоту / PDF (ИИ без Telegram)</div>
+        <div class="doc-edit">
+          <div class="field-group full"><label class="field-lbl" for="fsc_plate">Авто (можно оставить «Автоопределение ИИ»)</label><select id="fsc_plate"></select></div>
+          <div class="field-group full"><label class="field-lbl" for="fsc_file">Скриншот из Госуслуг/банка или PDF постановления *</label><input type="file" id="fsc_file" class="upload-file-input" accept="image/*,application/pdf"></div>
+          <div class="field-group full"><label class="field-lbl" for="fsc_note">Примечание (необязательно)</label><input type="text" id="fsc_note" class="field-input" placeholder="Напр. Камера на Взлётке"></div>
+          <button type="button" class="btn-oil-done btn-full" onclick="submitFineScreenAi(this)">🤖 Распознать и добавить штраф</button>
+        </div>
+        <div id="fsc_result" class="ai-result-card hidden"></div>
       </div>
       <div class="filters">
         <button class="chip active" onclick="filterFines('all', this)">Все</button>
@@ -1142,7 +1154,7 @@
 
     <div id="accessSection" class="hidden">
       <div class="info-tip">
-        🔑 <strong>Управление правами галочками:</strong> можно добавлять по <strong>@username</strong> или числовому ID и сразу выбирать нужные разделы. Также доступно в чате бота командой <strong>/access</strong>.
+        🔑 <strong>Управление доступами без привязки к Telegram:</strong> сотрудника можно добавить просто по имени и сразу выдать ему ключ <code>pwa_...</code> для входа в приложение (Telegram ID / @username — по желанию).
       </div>
       <div class="evening-bar">
         <button class="btn-evening green-bar-btn" onclick="toggleAddAccessForm()">➕ Добавить нового сотрудника</button>
@@ -1151,13 +1163,17 @@
         <div class="pay-subhead" style="margin-top:0;">Новый сотрудник / помощник</div>
         <div class="doc-edit" style="margin-bottom:8px;">
           <div class="field-group full">
-            <label class="field-lbl" for="acc_new_tgid">@username или Telegram ID *</label>
-            <input type="text" id="acc_new_tgid" class="field-input" placeholder="@ruslan_avto или 123456789">
+            <label class="field-lbl" for="acc_new_name">Имя сотрудника *</label>
+            <input type="text" id="acc_new_name" class="field-input" placeholder="Напр. Руслан / Менеджер">
           </div>
           <div class="field-group full">
-            <label class="field-lbl" for="acc_new_name">Имя *</label>
-            <input type="text" id="acc_new_name" class="field-input" placeholder="Руслан">
+            <label class="field-lbl" for="acc_new_tgid">@username, Telegram ID или телефон (необязательно — для работы без ТГ оставьте пустым)</label>
+            <input type="text" id="acc_new_tgid" class="field-input" placeholder="Пусто = только приложение (.apk / PWA)">
           </div>
+          <label class="check-row" for="acc_new_issue_pwa" style="padding:2px 0;">
+            <input type="checkbox" id="acc_new_issue_pwa" checked>
+            <span><strong>📲 Сразу выдать ключ <code>pwa_...</code> для приложения (.apk / PWA)</strong></span>
+          </label>
         </div>
         <div class="meta" style="margin-bottom:6px;">
           Выберите права (отмечено: <strong id="acc_new_perm_cnt">0</strong>):
@@ -1460,7 +1476,7 @@
         btn.textContent = '✅ Скопировано!';
         setTimeout(() => { btn.textContent = old; }, 1600);
       }
-      notifyUser(`📋 Текст услуги скопирован:\n«${serviceTitle}» (${fmtMoney(amount)} ₽)\nОткрываем «Мой налог» — после выдачи чека перешлите его в бот @${BOT_USERNAME}.`);
+      notifyUser(`📋 Текст услуги скопирован:\n«${serviceTitle}» (${fmtMoney(amount)} ₽)\nОткрываем «Мой налог» — после выдачи чека прикрепите скрин/PDF прямо здесь (кнопка 📷).`);
       openExternalUrl(MY_NALOG_URL);
     }
 
@@ -2024,13 +2040,139 @@
       } catch (err) { showError(err); }
     }
 
-    async function runEveningSummaryNow(btn) {
-      const old = btn.textContent; btn.textContent = 'Формируем сводку...'; btn.disabled = true;
+    async function toggleEveningSummaryPanel(btn) {
+      const panel = document.getElementById('eveningSummaryPanel');
+      if (!panel) return;
+      if (!panel.classList.contains('hidden') && panel.dataset.loaded === '1') {
+        panel.classList.add('hidden');
+        return;
+      }
+      await loadEveningSummaryInApp(btn);
+    }
+
+    async function loadEveningSummaryInApp(btn) {
+      const panel = document.getElementById('eveningSummaryPanel');
+      if (!panel) return;
+      const old = btn ? btn.textContent : '';
+      if (btn) { btn.textContent = 'Считаем оплаты за сегодня...'; btn.disabled = true; }
+      panel.classList.remove('hidden');
+      panel.innerHTML = '<div class="pay-item-meta">⏳ Считаем, кто оплатил сегодня...</div>';
       try {
-        const res = await callApi('runEveningSummary', {}, 25000);
-        notifyUser(`✅ Вечерняя сводка отправлена в Telegram!\nОплатили: ${res.paid || 0} • Не оплатили: ${res.unpaid || 0}`);
-      } catch (err) { showError(err); }
-      finally { btn.textContent = old; btn.disabled = false; }
+        const st = await callApi('eveningSummaryData', {}, 25000);
+        panel.dataset.loaded = '1';
+        renderEveningSummaryPanel(st, panel);
+      } catch (err) {
+        panel.innerHTML = `<div style="color:#dc2626;font-size:12px;">Ошибка: ${escapeHtml(err.message || err)}</div>`;
+        showError(err);
+      } finally {
+        if (btn) { btn.textContent = old; btn.disabled = false; }
+      }
+    }
+
+    function renderEveningSummaryPanel(st, panel) {
+      const unpaid = st.unpaidList || [];
+      const paid = st.paidList || [];
+
+      const unpaidHtml = unpaid.length
+        ? unpaid.map((d, i) => {
+            const extra = [];
+            if (d.debt > 0) extra.push(`долг ${fmtMoney(d.debt)} ₽`);
+            if (d.fines > 0) extra.push(`штрафы ${fmtMoney(d.fines)} ₽`);
+            const phIntl = formatPhoneIntl(d.phone);
+            return `
+              <div class="npd-item" style="margin-bottom:7px;">
+                <div class="npd-item-top">
+                  <strong>${escapeHtml(d.name)} (${escapeHtml(d.plate || '—')})</strong>
+                  <span class="status-pill st-rented">Нет оплаты</span>
+                </div>
+                <div class="pay-item-meta">${extra.length ? '⚠️ ' + extra.join(' • ') : 'Активная аренда'} • тариф ${fmtMoney(d.dailyRate)} ₽/сут</div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
+                  ${phIntl ? `<a class="btn-mini" style="text-decoration:none;" href="tel:+${phIntl}">📞 Позвонить</a>` : ''}
+                  ${phIntl ? `<button type="button" class="btn-mini js-ev-wa" data-idx="${i}" style="background:#25D366;color:#fff;border:none;">💬 WhatsApp</button>` : ''}
+                  ${d.hasBot ? `<button type="button" class="btn-mini js-ev-bot" data-idx="${i}" style="background:#0284c7;color:#fff;border:none;">🤖 В бот</button>` : ''}
+                  <button type="button" class="btn-mini js-ev-copy" data-idx="${i}">📋 Текст</button>
+                </div>
+              </div>`;
+          }).join('')
+        : '<div style="color:#16a34a;font-weight:700;font-size:13px;padding:4px 0;">🎉 Все активные водители оплатили сегодня!</div>';
+
+      const paidHtml = paid.length
+        ? `<div style="margin-top:8px;">
+            <button type="button" class="btn-copy js-ev-paid-toggle" style="width:100%;">✅ Оплатили сегодня (${paid.length}) ▾</button>
+            <div class="hidden js-ev-paid-list" style="margin-top:6px;">
+              ${paid.map(p => `
+                <div class="fin-row">
+                  <div class="fin-row-left"><strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.plate || '—')})<div class="fin-row-sub">${escapeHtml(p.methods || '')}</div></div>
+                  <div class="fin-row-right amt-ok">+${fmtMoney(p.paidSum)} ₽</div>
+                </div>`).join('')}
+            </div>
+          </div>`
+        : '';
+
+      panel.innerHTML = `
+        <div class="card-top">
+          <span style="font-weight:700;font-size:14px;">🌙 Сводка оплат за ${escapeHtml(st.todayRu || '')}</span>
+          <button type="button" class="btn-mini" onclick="document.getElementById('eveningSummaryPanel').classList.add('hidden')">✕</button>
+        </div>
+        <div class="pay-summary" style="margin-bottom:8px;">
+          💰 Поступило сегодня: <strong class="amt-ok">${fmtMoney(st.totalToday)} ₽</strong> (СБП: ${fmtMoney(st.totalTodaySbp)} ₽ • Нал: ${fmtMoney(st.totalTodayCash)} ₽)<br>
+          ✅ Оплатили: <strong>${paid.length}</strong> из ${st.activeCount || 0} • ❌ Не оплатили: <strong class="${unpaid.length > 0 ? 'amt-bad' : 'amt-ok'}">${unpaid.length}</strong>
+          ${(st.totalDebtAll > 0 || st.totalFinesAll > 0) ? `<br>📊 Общие долги: <strong>${fmtMoney(st.totalDebtAll)} ₽</strong> • штрафы: <strong>${fmtMoney(st.totalFinesAll)} ₽</strong>` : ''}
+        </div>
+        <div class="pay-subhead" style="margin-top:0;">❌ Не оплатили сегодня (${unpaid.length})</div>
+        ${unpaidHtml}
+        ${paidHtml}
+        <div class="doc-edit" style="margin-top:8px;">
+          <button type="button" class="btn-copy js-ev-refresh">↻ Обновить</button>
+          <button type="button" class="btn-tg js-ev-send-tg">✈️ Дубль в Telegram</button>
+        </div>`;
+
+      const buildReminder = (d) => {
+        const debtPart = d.debt > 0 ? ` Текущий долг: ${fmtMoney(d.debt)} ₽.` : '';
+        return `Здравствуйте, ${d.name}! Напоминаю об оплате аренды за сегодня по авто ${d.plate || '—'} (тариф ${fmtMoney(d.dailyRate)} ₽/сут).${debtPart} Перевод по СБП: ${OWNER_SBP_PHONE} (Айдаров И.М.). Чек отправьте, пожалуйста, сюда.`;
+      };
+
+      panel.querySelectorAll('.js-ev-wa').forEach(b => {
+        const d = unpaid[Number(b.dataset.idx)];
+        b.addEventListener('click', () => {
+          const ph = formatPhoneIntl(d.phone);
+          if (ph) openExternalUrl(`https://wa.me/${ph}?text=${encodeURIComponent(buildReminder(d))}`);
+        });
+      });
+      panel.querySelectorAll('.js-ev-copy').forEach(b => {
+        const d = unpaid[Number(b.dataset.idx)];
+        b.addEventListener('click', async () => {
+          if (await copyToClipboard(buildReminder(d))) {
+            const o = b.textContent; b.textContent = '✅ Скопировано';
+            setTimeout(() => { b.textContent = o; }, 1500);
+          }
+        });
+      });
+      panel.querySelectorAll('.js-ev-bot').forEach(b => {
+        const d = unpaid[Number(b.dataset.idx)];
+        b.addEventListener('click', async () => {
+          const o = b.textContent; b.textContent = '...'; b.disabled = true;
+          try {
+            await callApi('sendDriverMessage', { row: d.row, text: buildReminder(d) }, 20000);
+            b.textContent = '✅ Отправлено';
+          } catch (err) {
+            b.textContent = o; b.disabled = false;
+            notifyUser(err.message || String(err));
+          }
+        });
+      });
+      const paidTog = panel.querySelector('.js-ev-paid-toggle');
+      const paidListEl = panel.querySelector('.js-ev-paid-list');
+      if (paidTog && paidListEl) paidTog.addEventListener('click', () => paidListEl.classList.toggle('hidden'));
+      panel.querySelector('.js-ev-refresh').addEventListener('click', (e) => loadEveningSummaryInApp(e.target));
+      panel.querySelector('.js-ev-send-tg').addEventListener('click', async (e) => {
+        const b = e.target, o = b.textContent; b.textContent = 'Отправка...'; b.disabled = true;
+        try {
+          await callApi('runEveningSummary', { sendTg: 'true' }, 25000);
+          notifyUser('✅ Копия вечерней сводки отправлена в Telegram!');
+        } catch (err) { showError(err); }
+        finally { b.textContent = o; b.disabled = false; }
+      });
     }
 
     async function sendWeeklyPhotoControlNow(btn) {
@@ -2532,8 +2674,13 @@
               <span style="font-weight:700;font-size:14px;">🧾 Невыбитые чеки НПД (${pendingChecks.length})</span>
               <span class="status-pill st-booked">Ожидают чек</span>
             </div>
-            <div class="meta" style="margin-bottom:8px;">
-              Совет: можно просто переслать ссылку или картинку чека из ВТБ / «Моего налога» в бот <strong>@${BOT_USERNAME}</strong> — он сам закроет строку и перешлёт чек водителю.
+            <div class="upload-box" style="margin-top:0;margin-bottom:10px;">
+              <div style="font-size:12px;font-weight:700;color:var(--btn);margin-bottom:5px;">📷 Прикрепить скрин / PDF чека НПД (ИИ сам найдёт и закроет оплату)</div>
+              <div class="doc-edit" style="margin-top:0;">
+                <div class="field-group full"><input type="file" id="npd_auto_file" class="upload-file-input" accept="image/*,application/pdf"></div>
+                <button type="button" class="btn-oil-done btn-full js-npd-auto-scan">🤖 Распознать чек и закрыть</button>
+              </div>
+              <div id="npd_auto_res" class="ai-result-card hidden"></div>
             </div>
             ${pendingChecks.map((it, i) => `
               <div class="npd-item" data-npd-idx="${i}">
@@ -2551,8 +2698,10 @@
                     <input type="checkbox" id="npd_send_${i}" checked>
                     <span>🤖 Отправить чек водителю в бот</span>
                   </label>
-                  <button class="btn-tg js-npd-open" data-idx="${i}">📋 Текст + Мой налог</button>
+                  <button class="btn-tg js-npd-open" data-idx="${i}">📋 Мой налог</button>
                   <button class="btn-oil-done js-npd-close" data-idx="${i}">✅ Чек выдан</button>
+                  <input type="file" id="npd_file_${i}" class="hidden js-npd-row-file" data-idx="${i}" accept="image/*,application/pdf">
+                  <button type="button" class="btn-copy btn-full js-npd-row-scan" data-idx="${i}">📷 Прикрепить скрин / PDF чека и закрыть</button>
                 </div>
               </div>`).join('')}
           </div>`
@@ -2648,9 +2797,90 @@
         const it = pendingChecks[idx];
         btn.addEventListener('click', () => closePendingNpdCheck(it, idx, btn));
       });
+      const autoScanBtn = box.querySelector('.js-npd-auto-scan');
+      if (autoScanBtn) {
+        autoScanBtn.addEventListener('click', () => uploadNpdReceiptAuto(autoScanBtn));
+      }
+      box.querySelectorAll('.js-npd-row-scan').forEach(btn => {
+        const idx = Number(btn.dataset.idx);
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('npd_file_' + idx);
+          if (inp) inp.click();
+        });
+      });
+      box.querySelectorAll('.js-npd-row-file').forEach(inp => {
+        const idx = Number(inp.dataset.idx);
+        const it = pendingChecks[idx];
+        inp.addEventListener('change', () => {
+          if (inp.files && inp.files[0]) uploadNpdReceiptForRow(it, idx, inp.files[0]);
+        });
+      });
       box.querySelectorAll('.js-exp-del').forEach(btn => {
         btn.addEventListener('click', () => deleteExpenseNow(btn.dataset.id, btn));
       });
+    }
+
+    async function uploadNpdReceiptForRow(item, idx, file) {
+      const scanBtn = document.querySelector(`.js-npd-row-scan[data-idx="${idx}"]`);
+      const old = scanBtn ? scanBtn.textContent : '';
+      if (scanBtn) { scanBtn.textContent = '⏳ Загружаем чек...'; scanBtn.disabled = true; }
+      try {
+        const encoded = await readFileForUpload(file, 1600);
+        const sendToDriver = (document.getElementById('npd_send_' + idx) || {}).checked !== false;
+        const manualUrl = (document.getElementById('npd_url_' + idx) || {}).value ? document.getElementById('npd_url_' + idx).value.trim() : '';
+        const res = await callApiPost('uploadNpdReceiptAi', {
+          payRow: item.payRow,
+          receiptUrl: manualUrl,
+          sendToDriver,
+          file: encoded
+        }, 55000);
+        notifyUser(`✅ Чек НПД (${fmtMoney(item.amount)} ₽) загружен и закрыт!${res.sentToDriver ? '\n🤖 Отправлен водителю в бот.' : ''}`);
+        await loadInitial();
+      } catch (err) {
+        showError(err);
+      } finally {
+        if (scanBtn) { scanBtn.textContent = old; scanBtn.disabled = false; }
+      }
+    }
+
+    async function uploadNpdReceiptAuto(btn) {
+      const fInp = document.getElementById('npd_auto_file');
+      const resBox = document.getElementById('npd_auto_res');
+      const file = fInp && fInp.files && fInp.files[0] ? fInp.files[0] : null;
+      if (!file) return notifyUser('Сначала выберите скриншот или PDF чека НПД.');
+      const old = btn.textContent; btn.textContent = '🤖 ИИ ищет оплату...'; btn.disabled = true;
+      try {
+        const encoded = await readFileForUpload(file, 1600);
+        const res = await callApiPost('uploadNpdReceiptAi', {
+          payRow: 0,
+          sendToDriver: true,
+          file: encoded
+        }, 60000);
+        if (fInp) fInp.value = '';
+        if (res.closed) {
+          notifyUser(`✅ Чек НПД (${fmtMoney(res.amount)} ₽ • ${res.driverName || res.plate || ''}) распознан и закрыт!`);
+          await loadInitial();
+        } else if (res.needsManualPick && Array.isArray(res.candidates) && resBox) {
+          resBox.classList.remove('hidden');
+          resBox.innerHTML = `<strong>${escapeHtml(res.message || 'Выберите нужную оплату:')}</strong><div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;">` +
+            res.candidates.map(c =>
+              `<button type="button" class="btn-oil-done js-npd-pick-cand" data-row="${c.payRow}" data-url="${escapeHtml(res.receiptUrl || res.driveUrl || '')}">✅ ${escapeHtml(c.driverName)} (${escapeHtml(c.plate || '—')}) • ${fmtMoney(c.amount)} ₽ • ${escapeHtml(c.dateRu)}</button>`
+            ).join('') + '</div>';
+          resBox.querySelectorAll('.js-npd-pick-cand').forEach(b => {
+            b.addEventListener('click', async () => {
+              b.disabled = true; b.textContent = 'Закрываем...';
+              try {
+                await callApi('markNpdCheckIssued', { payRow: b.dataset.row, receiptUrl: b.dataset.url, sendToDriver: 'true' }, 20000);
+                notifyUser('✅ Чек НПД закрыт!');
+                await loadInitial();
+              } catch (e) { b.disabled = false; showError(e); }
+            });
+          });
+        } else {
+          notifyUser(res.message || 'Файл сохранён на Диске.');
+        }
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
     }
 
     async function closePendingNpdCheck(item, idx, btn) {
@@ -3115,13 +3345,55 @@
       } catch (err) { showError(err); btn.textContent = old; btn.disabled = false; }
     }
 
+    function toggleFineScreenUploadPanel() {
+      const p = document.getElementById('fineScreenUploadPanel');
+      if (p) p.classList.toggle('hidden');
+    }
+
+    async function submitFineScreenAi(btn) {
+      const fInp = document.getElementById('fsc_file');
+      const resBox = document.getElementById('fsc_result');
+      const file = fInp && fInp.files && fInp.files[0] ? fInp.files[0] : null;
+      if (!file) return notifyUser('Сначала выберите скриншот или PDF постановления.');
+      const plate = (document.getElementById('fsc_plate') || {}).value || '';
+      const note = (document.getElementById('fsc_note') || {}).value ? document.getElementById('fsc_note').value.trim() : '';
+
+      const old = btn.textContent; btn.textContent = '🤖 ИИ считывает штраф...'; btn.disabled = true;
+      if (resBox) { resBox.classList.remove('hidden'); resBox.innerHTML = '⏳ Распознаём УИН, авто и сумму через Gemini...'; }
+      try {
+        const encoded = await readFileForUpload(file, 1600);
+        const res = await callApiPost('uploadFineScreenAi', { plate, note, file: encoded }, 60000);
+        if (fInp) fInp.value = '';
+        if (document.getElementById('fsc_note')) document.getElementById('fsc_note').value = '';
+        if (resBox) {
+          resBox.classList.remove('hidden');
+          resBox.innerHTML =
+            `<strong>${res.updatedExisting ? '🔄 Штраф обновлён (дубль не создан)' : '✅ Штраф добавлен'}</strong><br>` +
+            `🚗 <strong>${escapeHtml(res.plate || '—')}</strong> • УИН <code>${escapeHtml(res.uin || '—')}</code><br>` +
+            `💰 <strong>${res.amountFull > 0 ? fmtMoney(res.amountFull) + ' ₽' : 'по УИН'}</strong>${res.amountDiscount > 0 ? ` (скидка: ${fmtMoney(res.amountDiscount)} ₽)` : ''} • 👤 ${escapeHtml(res.driverName || 'Не определён')}`;
+        }
+        notifyUser(`✅ Штраф ${res.plate || res.uin || ''} ${res.updatedExisting ? 'обновлён' : 'добавлен'}!`);
+        await loadFines();
+      } catch (err) {
+        if (resBox) resBox.classList.add('hidden');
+        showError(err);
+      } finally { btn.textContent = old; btn.disabled = false; }
+    }
+
     async function exportFineComplaintNow(f, fp, btn) {
       const vals = collectFineFields(f, fp);
       if (!vals.driverRow && !f.driverRow) return notifyUser('Нажмите «✏️» и выберите водителя.');
       if (!(await askConfirm(`Сформировать PDF Жалобы в ГИБДД по УИН ${vals.uin || f.uin || f.fineId}?`))) return;
       const old = btn.textContent; btn.textContent = 'Формируем PDF...'; btn.disabled = true;
-      try { await callApi('updateFine', vals, 15000); await callApi('exportFinePdf', { fineId: f.fineId }, 40000); notifyUser('✅ PDF Жалобы отправлен в Telegram!'); await loadInitial(); }
-      catch (err) { showError(err); }
+      try {
+        await callApi('updateFine', vals, 15000);
+        const res = await callApi('exportFinePdf', { fineId: f.fineId }, 40000);
+        notifyUser('✅ PDF Жалобы в ГИБДД готов!');
+        if (res && Array.isArray(res.pdfFiles) && res.pdfFiles.length) {
+          showGeneratedPdfsModal(`🚓 Жалоба в ГИБДД (${f.plate || 'ТС'})`, res.pdfFiles);
+        }
+        await loadInitial();
+      } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
     }
 
@@ -4019,7 +4291,7 @@
                   <button class="btn-save btn-full js-send-bot">🤖 Отправить в бот Telegram</button>
                   <button class="btn-wa js-send-wa">💬 WhatsApp</button>
                   <button class="btn-tg js-send-tg">✈️ Telegram чат</button>
-                  <button class="btn-warn btn-full js-send-claim">⚖️ PDF Претензия о долге (в мой Telegram)</button>
+                  <button class="btn-warn btn-full js-send-claim">⚖️ PDF Претензия о долге (скачать)</button>
                 </div>
               </div>`;
           }
@@ -4041,13 +4313,13 @@
                   <button class="btn-tg js-pay-npd">🧾 Текст + Мой налог</button>
                   <button class="btn-copy btn-full js-pay-receipt">📋 Скопировать расписку водителю</button>
                 </div>
-                <div class="pay-subhead">2. Выгрузить PDF Акт сверки в Telegram</div>
+                <div class="pay-subhead">2. PDF Акт сверки оплат</div>
                 <div class="doc-edit">
                   <div class="field-group"><label class="field-lbl" for="${pp}from">Период с</label><input type="date" id="${pp}from" class="field-input" value="${escapeHtml(tsInfo.dateIso)}"></div>
                   <div class="field-group"><label class="field-lbl" for="${pp}to">Период по</label><input type="date" id="${pp}to" class="field-input" value="${todayIso}"></div>
                   <div class="field-group"><label class="field-lbl" for="${pp}days">Дней аренды</label><input type="text" inputmode="numeric" id="${pp}days" class="field-input" value="${defaultDays}"></div>
                   <div class="field-group"><label class="field-lbl" for="${pp}rate">Тариф (₽/сут)</label><input type="text" inputmode="numeric" id="${pp}rate" class="field-input" value="${defaultRate}"></div>
-                  <button class="btn-save btn-full js-pay-pdf">📄 Выгрузить PDF Акт сверки в Telegram</button>
+                  <button class="btn-save btn-full js-pay-pdf">📄 Сформировать PDF Акт сверки</button>
                 </div>
                 <div class="pay-history js-pay-history"></div>
               </div>`;
@@ -4184,8 +4456,13 @@
     async function sendDriverClaimPdf(driver, btn) {
       if (!(await askConfirm(`Сформировать PDF Досудебной претензии для ${driver.name} (${driver.plate})?`))) return;
       const old = btn.textContent; btn.textContent = 'Формируем PDF...'; btn.disabled = true;
-      try { await callApi('sendDriverClaimPdf', { row: driver.row }, 35000); notifyUser(`✅ PDF Претензии по ${driver.name} отправлен в Telegram!`); }
-      catch (err) { showError(err); }
+      try {
+        const res = await callApi('sendDriverClaimPdf', { row: driver.row }, 35000);
+        notifyUser(`✅ PDF Претензии по ${driver.name} готов!`);
+        if (res && Array.isArray(res.pdfFiles) && res.pdfFiles.length) {
+          showGeneratedPdfsModal(`⚖️ Претензия (${driver.plate || driver.name})`, res.pdfFiles);
+        }
+      } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
     }
 
@@ -4247,8 +4524,14 @@
       const dateFrom = document.getElementById(pp + 'from').value, dateTo = document.getElementById(pp + 'to').value, rentDays = cleanNumStr(document.getElementById(pp + 'days').value), dailyRate = cleanNumStr(document.getElementById(pp + 'rate').value);
       if (!(await askConfirm(`Сформировать PDF Акт сверки для ${driver.name} (${driver.plate})?`))) return;
       const old = btn.textContent; btn.textContent = 'Формируем PDF...'; btn.disabled = true;
-      try { const res = await callApi('exportReconciliationPdf', { row: driver.row, driverName: driver.name, plate: driver.plate, contractNo: driver.contractNo || '', dateFrom, dateTo, rentDays, dailyRate }, 40000); notifyUser(`✅ PDF Акт сверки отправлен в Telegram!\n${res.balanceText || ''}`); }
-      catch (err) { showError(err); }
+      try {
+        const res = await callApi('exportReconciliationPdf', { row: driver.row, driverName: driver.name, plate: driver.plate, contractNo: driver.contractNo || '', dateFrom, dateTo, rentDays, dailyRate }, 40000);
+        notifyUser(`✅ PDF Акт сверки готов!\n${res.balanceText || ''}`);
+        const files = (res && Array.isArray(res.pdfFiles) && res.pdfFiles.length)
+          ? res.pdfFiles
+          : (res && res.driveUrl ? [{ label: '📄 Акт сверки оплат', name: res.fileName || 'Акт сверки', url: res.driveUrl }] : []);
+        if (files.length) showGeneratedPdfsModal(`📄 Акт сверки (${driver.plate || driver.name})`, files, res.balanceText || '');
+      } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
     }
 
@@ -4569,9 +4852,10 @@
         }
 
         const up = 'acc_u_' + idx + '_';
-        const isPending = !!u.isPendingUsername || String(u.tgId || '').startsWith('@');
+        const isAppOnly = !!u.isAppOnly || String(u.tgId || '').toLowerCase().startsWith('app_');
+        const isPending = !isAppOnly && (!!u.isPendingUsername || String(u.tgId || '').startsWith('@'));
         const statusCls = !u.active ? 'st-rented' : (isPending ? 'st-booked' : 'st-free');
-        const statusLbl = !u.active ? '🔴 Отключён' : (isPending ? '🟡 Ждёт «Старт»' : '🟢 Активен');
+        const statusLbl = !u.active ? '🔴 Отключён' : (isAppOnly ? '📱 Только приложение' : (isPending ? '🟡 Ждёт «Старт»' : '🟢 Активен'));
 
         const permChecksHtml = permsMeta.map(pm => {
           const checked = Array.isArray(u.perms) && u.perms.includes(pm.key);
@@ -4588,7 +4872,7 @@
             <span class="status-pill ${statusCls}">${statusLbl}</span>
           </div>
           <div class="meta">
-            ${isPending ? 'Username' : 'Telegram ID'}: <strong>${escapeHtml(u.tgId)}</strong> • Включено прав: <strong class="js-perm-cnt">${(u.perms || []).length}</strong> из ${permsMeta.length}<br>
+            ${isAppOnly ? 'Вход' : (isPending ? 'Username' : 'Telegram ID')}: <strong>${escapeHtml(isAppOnly ? 'без Telegram (по ключу)' : u.tgId)}</strong> • Включено прав: <strong class="js-perm-cnt">${(u.perms || []).length}</strong> из ${permsMeta.length}<br>
             📲 Приложение (PWA): ${u.hasPwaKey ? `<strong style="color:#16a34a;">🟢 выдано</strong>${u.pwaUpdatedAt ? ' (' + escapeHtml(u.pwaUpdatedAt) + ')' : ''}` : '<span>⚪ не выдавалось</span>'}
             ${isPending ? '<br><i>Попросите сотрудника открыть @Documents_TS_bot и нажать «Старт» — права в боте включатся автоматически (PWA-ссылку можно выдать уже сейчас).</i>' : ''}
           </div>
@@ -4610,7 +4894,7 @@
           <div class="doc-edit">
             <button type="button" class="btn-oil-done btn-full js-acc-save">💾 Сохранить права</button>
             <button type="button" class="btn-save js-acc-pwa">${u.hasPwaKey ? '📲 PWA-ссылка ✓' : '📲 Выдать PWA'}</button>
-            <button type="button" class="btn-tg js-acc-notify">📩 Кнопка в бот</button>
+            ${isAppOnly ? '' : '<button type="button" class="btn-tg js-acc-notify">📩 Кнопка в бот</button>'}
             <button type="button" class="btn-danger-outline btn-full js-acc-del">🗑 Удалить сотрудника</button>
           </div>
           <div class="expand-panel hidden js-acc-pwa-panel"></div>`;
@@ -4640,7 +4924,7 @@
 
         card.querySelector('.js-acc-save').addEventListener('click', (e) => saveAccessUser(u, card, up, e.target));
         card.querySelector('.js-acc-pwa').addEventListener('click', (e) => openStaffPwaPanel(u, card.querySelector('.js-acc-pwa-panel'), e.target, false));
-        card.querySelector('.js-acc-notify').addEventListener('click', (e) => notifyAccessUserNow(u, e.target));
+        const ntfBtn = card.querySelector('.js-acc-notify'); if (ntfBtn) ntfBtn.addEventListener('click', (e) => notifyAccessUserNow(u, e.target));
         card.querySelector('.js-acc-del').addEventListener('click', (e) => deleteAccessUserNow(u, e.target));
       });
     }
@@ -4673,7 +4957,7 @@
     async function saveNewAccessUser(btn) {
       const tgId = document.getElementById('acc_new_tgid').value.trim();
       const name = document.getElementById('acc_new_name').value.trim();
-      if (!tgId) return notifyUser('Укажите @username (напр. @ruslan_avto) или числовой Telegram ID.');
+      const issuePwa = (document.getElementById('acc_new_issue_pwa') || {}).checked !== false;
       if (!name) return notifyUser('Укажите имя сотрудника.');
 
       const selected = Array.from(document.querySelectorAll('#acc_new_perms_grid .js-new-perm-chk'))
@@ -4689,18 +4973,20 @@
           tgId,
           name,
           preset,
-          perms: selected.length ? selected.join(',') : 'NONE'
+          perms: selected.length ? selected.join(',') : 'NONE',
+          issuePwa: issuePwa ? 'true' : 'false'
         }, 20000);
         document.getElementById('acc_new_tgid').value = '';
         document.getElementById('acc_new_name').value = '';
         renderNewAccessPermsGrid(true);
         document.getElementById('addAccessForm').classList.add('hidden');
-        const addedIsUname = res && res.user && res.user.isPendingUsername;
-        notifyUser(
-          addedIsUname
-            ? `✅ ${name} добавлен (${selected.length} прав)!\nПопросите его открыть @${BOT_USERNAME} и нажать «Старт» — права и кнопка CRM подключатся автоматически.`
-            : `✅ ${name} добавлен (${selected.length} прав)! Можно сразу нажать «📩 Выслать кнопку CRM».`
-        );
+        if (res && res.pwa && res.pwa.apkInstallUrl) {
+          const share = buildStaffPwaShareText(name, res.pwa.apkInstallUrl, res.pwa.token);
+          await copyToClipboard(share);
+          notifyUser(`✅ ${name} добавлен (${selected.length} прав)!\n📲 Персональная ссылка и ключ pwa_... уже скопированы в буфер — отправьте сотруднику!`);
+        } else {
+          notifyUser(`✅ ${name} добавлен (${selected.length} прав)! Нажмите «📲 Выдать PWA» в его карточке для ключа приложения.`);
+        }
         await loadAccessUsers();
       } catch (err) {
         showError(err);
@@ -4710,16 +4996,18 @@
       }
     }
 
-function buildStaffPwaShareText(name, url) {
-      return [
-        `Привет, ${name}! Вот твоя личная ссылка для установки приложения «Автопарк CRM»:`,
-        url,
-        '',
-        'Как установить иконкой на телефон:',
-        '1) Открой ссылку в Chrome (Android) или Safari (iPhone) — доступ сохранится сам.',
-        '2) Нажми «Установить приложение» / «Поделиться → На экран Домой».',
-        'Ссылка персональная — никому её не пересылай.'
-      ].join('\n');
+function buildStaffPwaShareText(name, url, rawToken) {
+      const lines = [
+        `Привет, ${name}! Вот твоя личная ссылка для установки приложения «Автопарк CRM» (Android .apk / iPhone):`,
+        url
+      ];
+      if (rawToken) {
+        lines.push('');
+        lines.push(`Ключ доступа для входа в приложение: ${rawToken}`);
+      }
+      lines.push('');
+      lines.push('Ссылка и ключ персональные — никому их не пересылай.');
+      return lines.join('\n');
     }
 
     async function openStaffPwaPanel(u, panel, triggerBtn, regenerate) {
@@ -4744,24 +5032,27 @@ function buildStaffPwaShareText(name, url) {
           sendToBot: 'false'
         }, 20000);
 
-        const url = res.installUrl || '';
-        const shareText = buildStaffPwaShareText(u.name, url);
+        const url = res.apkInstallUrl || res.installUrl || '';
+        const rawTok = res.token || '';
+        const shareText = buildStaffPwaShareText(u.name, url, rawTok);
         const copied = await copyToClipboard(shareText);
         const isNumericTg = /^\d+$/.test(String(u.tgId || '').trim());
 
         panel.dataset.loaded = '1';
         panel.innerHTML = `
-          <div class="pay-subhead" style="margin-top:0;">📲 Персональное приложение (PWA) для ${escapeHtml(u.name)}</div>
+          <div class="pay-subhead" style="margin-top:0;">📲 Доступ в приложение (.apk / PWA) для ${escapeHtml(u.name)}</div>
           <div class="meta" style="margin-bottom:6px;">
-            Работает строго по его галочкам прав выше. Если снять галочку или выключить доступ — изменения сработают сразу.<br>
-            ${copied ? '<strong style="color:#16a34a;">✅ Готовое сообщение со ссылкой уже скопировано в буфер!</strong>' : ''}
+            Работает строго по его галочкам прав выше, без Telegram.<br>
+            ${copied ? '<strong style="color:#16a34a;">✅ Инструкция, ссылка и ключ уже скопированы в буфер!</strong>' : ''}
           </div>
+          ${rawTok ? `<div class="field-lbl" style="margin-bottom:2px;">🔑 Ключ для Android .apk (нажмите, чтобы скопировать):</div><input type="text" readonly class="field-input js-pwa-tok-inp" value="${escapeHtml(rawTok)}" onclick="this.select();copyToClipboard(this.value);notifyUser('🔑 Ключ скопирован!')" style="font-size:12px;font-weight:700;margin-bottom:6px;">` : ''}
+          <div class="field-lbl" style="margin-bottom:2px;">🔗 Ссылка установки (install.html):</div>
           <input type="text" readonly class="field-input js-pwa-url-inp" value="${escapeHtml(url)}" onclick="this.select()" style="font-size:11.5px;margin-bottom:6px;">
           <div class="doc-edit" style="margin-top:4px;">
-            <button type="button" class="btn-save js-pwa-copy">📋 Скопировать текст</button>
+            <button type="button" class="btn-save js-pwa-copy">📋 Скопировать всё</button>
             ${isNumericTg ? `<button type="button" class="btn-tg js-pwa-send-bot">✈️ Выслать в бот</button>` : `<button type="button" class="btn-copy js-pwa-copy-url">🔗 Только ссылка</button>`}
             <button type="button" class="btn-warn js-pwa-regen">🔄 Новый ключ</button>
-            <button type="button" class="btn-danger-outline js-pwa-revoke">🚫 Отозвать PWA</button>
+            <button type="button" class="btn-danger-outline js-pwa-revoke">🚫 Отозвать ключ</button>
           </div>`;
 
         panel.querySelector('.js-pwa-copy').addEventListener('click', async (ev) => {
@@ -4904,7 +5195,7 @@ function buildStaffPwaShareText(name, url) {
           '<option value="ОБЩИЕ">ОБЩИЕ (общий чек / покупка без авто)</option>';
         if (prev) saiPlate.value = prev;
       }
-      ['uai_osago_plate', 'uai_to_plate'].forEach(id => {
+      ['uai_osago_plate', 'uai_to_plate', 'fsc_plate'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         const prev = el.value;
