@@ -545,6 +545,51 @@
       background: transparent; border: none; padding: 0; font-size: 15px;
     }
 
+    /* ==================== УЧЁТ ДАТ ЗАМЕНЫ И РЕСУРСА ДЕТАЛЕЙ ==================== */
+    .part-toggle-box {
+      grid-column: span 2; padding: 9px 10px; border-radius: 11px;
+      background: var(--soft-accent); border: 1px solid rgba(29, 78, 216, 0.24);
+    }
+    .part-fields-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px;
+    }
+    .part-fields-grid .field-group.full { grid-column: span 2; }
+    .part-item {
+      padding: 10px 11px; border-radius: 12px; background: var(--bg);
+      border: 1px solid var(--border); margin-bottom: 8px; font-size: 12px; line-height: 1.42;
+    }
+    .part-item:last-child { margin-bottom: 0; }
+    .part-item.st-overdue { border-color: rgba(220, 38, 38, 0.55); border-left: 3.5px solid #dc2626; }
+    .part-item.st-soon { border-color: rgba(217, 119, 6, 0.55); border-left: 3.5px solid #d97706; }
+    .part-item-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 4px;
+    }
+    .part-bar-track {
+      width: 100%; height: 6px; border-radius: 999px; background: var(--tabs-bg);
+      overflow: hidden; margin: 6px 0 4px;
+    }
+    .part-bar-fill { height: 100%; border-radius: 999px; background: #16a34a; transition: width 0.25s; }
+    .part-bar-fill.soon { background: #d97706; }
+    .part-bar-fill.overdue { background: #dc2626; }
+    .part-dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 3px; vertical-align: middle;
+    }
+    .part-dot.overdue { background: #dc2626; }
+    .part-dot.soon { background: #d97706; }
+    .part-subtabs {
+      display: flex; gap: 5px; margin-bottom: 10px;
+      background: var(--tabs-bg); padding: 4px; border-radius: 12px;
+    }
+    .part-subtab {
+      -webkit-appearance: none; appearance: none; flex: 1; padding: 8px 10px; border: none;
+      border-radius: 9px; background: transparent; color: var(--hint);
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .part-subtab.active {
+      background: var(--card-bg); color: var(--btn);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -560,6 +605,35 @@
     <option value="Toyota Corolla Fielder">
   </datalist>
   <datalist id="fleetPlatesList"></datalist>
+  <datalist id="partsCatalogList">
+    <option value="Колодки передние">
+    <option value="Колодки задние">
+    <option value="Тормозные диски передние">
+    <option value="Шаровая правая">
+    <option value="Шаровая левая">
+    <option value="Ступичный подшипник передний правый">
+    <option value="Ступичный подшипник передний левый">
+    <option value="Ступичный подшипник задний правый">
+    <option value="Ступичный подшипник задний левый">
+    <option value="Стойка стабилизатора правая">
+    <option value="Стойка стабилизатора левая">
+    <option value="Рулевой наконечник правый">
+    <option value="Рулевой наконечник левый">
+    <option value="Рулевая тяга правая">
+    <option value="Рулевая тяга левая">
+    <option value="Сайлентблоки передних рычагов">
+    <option value="Амортизаторы передние">
+    <option value="Амортизаторы задние">
+    <option value="Масло вариатора (АКПП / HMMF)">
+    <option value="Свечи зажигания">
+    <option value="Катушка зажигания">
+    <option value="Ремень навесного оборудования">
+    <option value="Аккумулятор (АКБ)">
+    <option value="Фильтр топливный">
+    <option value="Щётки стеклоочистителя">
+    <option value="Шины (комплект)">
+    <option value="Лампы ближнего света">
+  </datalist>
 
   <div class="header">
     <div class="header-top">
@@ -666,11 +740,11 @@
         <div class="doc-edit">
           <div class="field-group full">
             <label class="field-lbl" for="qexp_plate">Автомобиль</label>
-            <select id="qexp_plate"></select>
+            <select id="qexp_plate" onchange="onQuickExpPlateChange()"></select>
           </div>
           <div class="field-group">
             <label class="field-lbl" for="qexp_cat">Категория</label>
-            <select id="qexp_cat">
+            <select id="qexp_cat" onchange="onQuickExpCatChange()">
               <option value="Ремонт">Ремонт</option>
               <option value="ТО / Масло">ТО / Масло</option>
               <option value="Шины / Шиномонтаж">Шины / Шиномонтаж</option>
@@ -696,6 +770,30 @@
           <div class="field-group full">
             <label class="field-lbl" for="qexp_desc">Описание / сервис</label>
             <input type="text" id="qexp_desc" class="field-input" placeholder="Напр. Замена колодок + масло 0W-20">
+          </div>
+          <div class="part-toggle-box" id="qexp_part_wrap">
+            <label class="check-row" for="qexp_track_part" style="padding:0;">
+              <input type="checkbox" id="qexp_track_part" onchange="toggleQuickExpPartFields()">
+              <span><strong>🔩 Учесть замену детали (дата и срок службы)</strong></span>
+            </label>
+            <div class="part-fields-grid hidden" id="qexp_part_fields">
+              <div class="field-group full">
+                <label class="field-lbl" for="qexp_part_name">Деталь / узел *</label>
+                <input type="text" list="partsCatalogList" id="qexp_part_name" class="field-input" placeholder="Напр. Колодки передние" oninput="applyPartPlanHint('qexp_part_name','qexp_plan_km','qexp_plan_m')">
+              </div>
+              <div class="field-group full">
+                <label class="field-lbl" for="qexp_part_brand">Бренд / артикул</label>
+                <input type="text" id="qexp_part_brand" class="field-input" placeholder="Напр. NIBK / CTR / оригинал">
+              </div>
+              <div class="field-group">
+                <label class="field-lbl" for="qexp_plan_km">План. ресурс (км)</label>
+                <input type="text" inputmode="numeric" id="qexp_plan_km" class="field-input" placeholder="Необязательно">
+              </div>
+              <div class="field-group">
+                <label class="field-lbl" for="qexp_plan_m">План. ресурс (мес.)</label>
+                <input type="text" inputmode="numeric" id="qexp_plan_m" class="field-input" placeholder="Необязательно">
+              </div>
+            </div>
           </div>
           <button class="btn-oil-done btn-full" onclick="saveQuickExpense(this)">💾 Записать расход</button>
         </div>
@@ -924,21 +1022,57 @@
     </div>
 
     <div id="serviceSection" class="hidden">
-      <div class="evening-bar">
-        <select id="srvCarFilter" onchange="loadServiceLog()" style="flex:1;"></select>
-        <select id="srvSourceFilter" onchange="renderServiceLog()" style="flex:0.8;">
-          <option value="all">Все источники</option>
-          <option value="Бот">Бот (ТО/чеки)</option>
-          <option value="Склад">📦 Склад</option>
-          <option value="Ретро-разбор">🤖 Ретро</option>
-          <option value="Импорт архива">📥 Архив</option>
-        </select>
+      <div class="part-subtabs">
+        <button type="button" class="part-subtab active" id="srvSubLogBtn" onclick="switchServiceSubtab('log')">📖 Сервисная книжка</button>
+        <button type="button" class="part-subtab" id="srvSubPartsBtn" onclick="switchServiceSubtab('parts')">🔩 Ресурс деталей</button>
       </div>
-      <div class="evening-bar hidden" id="srvRetroBar">
-        <button class="btn-evening" onclick="runRetroServiceReceiptsNow(this)">🤖 Ретро-разбор старых чеков через Gemini (порция)</button>
+
+      <div id="srvSubLogWrap">
+        <div class="evening-bar">
+          <select id="srvCarFilter" onchange="loadServiceLog()" style="flex:1;"></select>
+          <select id="srvSourceFilter" onchange="renderServiceLog()" style="flex:0.8;">
+            <option value="all">Все источники</option>
+            <option value="Бот">Бот (ТО/чеки)</option>
+            <option value="Склад">📦 Склад</option>
+            <option value="Ретро-разбор">🤖 Ретро</option>
+            <option value="Импорт архива">📥 Архив</option>
+          </select>
+        </div>
+        <div class="evening-bar hidden" id="srvRetroBar">
+          <button class="btn-evening" onclick="runRetroServiceReceiptsNow(this)">🤖 Ретро-разбор старых чеков через Gemini (порция)</button>
+        </div>
+        <div id="serviceTotalsBox"></div>
+        <div id="serviceLogList"><div class="msg">Загрузка Сервисной книжки...</div></div>
       </div>
-      <div id="serviceTotalsBox"></div>
-      <div id="serviceLogList"><div class="msg">Загрузка Сервисной книжки...</div></div>
+
+      <div id="srvSubPartsWrap" class="hidden">
+        <div class="evening-bar">
+          <select id="partsCarFilter" onchange="loadFleetParts()" style="flex:1;"></select>
+          <button class="btn-oil-done" id="btnPartsQuickAdd" style="white-space:nowrap;" onclick="toggleFleetPartAddForm()">➕ Деталь</button>
+        </div>
+        <div id="fleetPartAddForm" class="card hidden">
+          <div class="pay-subhead" style="margin-top:0;">🔩 Записать установку детали (без дубля расхода)</div>
+          <div class="doc-edit">
+            <div class="field-group full"><label class="field-lbl" for="fpa_plate">Автомобиль *</label><select id="fpa_plate" onchange="onFleetPartPlateChange()"></select></div>
+            <div class="field-group full"><label class="field-lbl" for="fpa_name">Деталь / узел *</label><input type="text" list="partsCatalogList" id="fpa_name" class="field-input" placeholder="Напр. Шаровая правая" oninput="applyPartPlanHint('fpa_name','fpa_plan_km','fpa_plan_m')"></div>
+            <div class="field-group full"><label class="field-lbl" for="fpa_brand">Бренд / артикул</label><input type="text" id="fpa_brand" class="field-input" placeholder="Напр. CTR / NIBK / Bosch"></div>
+            <div class="field-group"><label class="field-lbl" for="fpa_date">Дата замены</label><input type="date" id="fpa_date" class="field-input"></div>
+            <div class="field-group"><label class="field-lbl" for="fpa_km">Пробег (км)</label><input type="text" inputmode="numeric" id="fpa_km" class="field-input" placeholder="Текущий пробег"></div>
+            <div class="field-group"><label class="field-lbl" for="fpa_plan_km">План. ресурс (км)</label><input type="text" inputmode="numeric" id="fpa_plan_km" class="field-input" placeholder="Необязательно"></div>
+            <div class="field-group"><label class="field-lbl" for="fpa_plan_m">План. ресурс (мес.)</label><input type="text" inputmode="numeric" id="fpa_plan_m" class="field-input" placeholder="Необязательно"></div>
+            <div class="field-group full"><label class="field-lbl" for="fpa_note">Комментарий</label><input type="text" id="fpa_note" class="field-input" placeholder="Необязательно"></div>
+            <button class="btn-oil-done btn-full" onclick="saveFleetPartStandalone(this)">💾 Сохранить деталь</button>
+          </div>
+        </div>
+        <div class="filters">
+          <button class="chip active" onclick="filterFleetParts('active', this)">Стоят на авто</button>
+          <button class="chip" onclick="filterFleetParts('urgent', this)">🔴 Скоро / вышел</button>
+          <button class="chip" onclick="filterFleetParts('history', this)">📜 История снятых</button>
+          <button class="chip" onclick="filterFleetParts('brands', this)">📊 Бренды</button>
+        </div>
+        <div id="fleetPartsTotalsBox"></div>
+        <div id="fleetPartsList"><div class="msg">Загрузка деталей автопарка...</div></div>
+      </div>
     </div>
 
     <div id="accessSection" class="hidden">
@@ -1101,6 +1235,21 @@
     let stockSummaryData = null;
     let currentStockFilter = 'all';
     let serviceLogData = null;
+    let fleetPartsData = null;
+    let currentServiceSubtab = 'log';
+    let currentFleetPartsFilter = 'active';
+    const PARTS_DEFAULT_PLANS = {
+      'колодки передние': { km: 30000, m: 0 },
+      'колодки задние': { km: 50000, m: 0 },
+      'тормозные диски передние': { km: 70000, m: 0 },
+      'масло вариатора (акпп / hmmf)': { km: 35000, m: 0 },
+      'свечи зажигания': { km: 40000, m: 0 },
+      'ремень навесного оборудования': { km: 60000, m: 0 },
+      'фильтр топливный': { km: 60000, m: 0 },
+      'аккумулятор (акб)': { km: 0, m: 24 },
+      'щётки стеклоочистителя': { km: 0, m: 12 },
+      'шины (комплект)': { km: 45000, m: 0 }
+    };
     let deferredPwaPrompt = null;
 
     document.addEventListener('pointerdown', (e) => {
@@ -1657,6 +1806,8 @@
       if (!hasPerm('fleet_view')) return;
       const canFleetEdit = hasPerm('fleet_edit');
       const canAddExpense = hasPerm('finance');
+      const canPartsView = hasPerm('fleet_view') || hasPerm('osago_to_view') || hasPerm('service_bot') || hasPerm('finance');
+      const canPartsEdit = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('service_bot') || hasPerm('finance');
       const filtered = allCars.map((c, idx) => ({ car: c, order: idx + 1 })).filter(item => currentFilter === 'all' || String(item.car.status || '').toLowerCase().trim() === currentFilter);
       if (!filtered.length) { list.innerHTML = '<div class="msg">Нет автомобилей с выбранным статусом</div>'; return; }
 
@@ -1664,7 +1815,7 @@
 
       filtered.forEach((item, idx) => {
         const c = item.car, card = document.createElement('div'); card.className = 'card';
-        const selectId = 'st_sel_' + idx, p = 'car_ed_' + idx + '_', ep = 'cexp_' + idx + '_', gp = 'cgps_' + idx + '_';
+        const selectId = 'st_sel_' + idx, p = 'car_ed_' + idx + '_', ep = 'cexp_' + idx + '_', gp = 'cgps_' + idx + '_', pp = 'cprt_' + idx + '_';
         const stsDisplay = (c.sts || '—') + (c.stsDate ? (' от ' + c.stsDate) : '');
         const stsDateIso = dateStrToIso(c.stsDate);
         const hasGps = !!(c.gpsSim || c.gpsImei);
@@ -1676,11 +1827,18 @@
           editHtml += `<div class="actions"><select id="${selectId}">${opts}</select><button class="btn-save js-st-save">Сохранить</button></div>`;
         }
 
-        if (canFleetEdit || canAddExpense) {
+        const ps = c.partsSummary || { active: 0, overdue: 0, soon: 0 };
+        const partsBadgeTxt = ps.active > 0 ? ` (${ps.active})` : '';
+        const partsDotHtml = ps.overdue > 0
+          ? '<span class="part-dot overdue"></span>'
+          : (ps.soon > 0 ? '<span class="part-dot soon"></span>' : '');
+
+        if (canFleetEdit || canAddExpense || canPartsView) {
           editHtml += `<div class="actions">
-            ${canFleetEdit ? `<button class="btn-copy js-car-toggle" style="flex:1;">✏️ ТС</button>` : ''}
+            ${canFleetEdit ? `<button class="btn-copy js-car-toggle" style="flex:0.85;">✏️ ТС</button>` : ''}
             ${canAddExpense ? `<button class="btn-warn js-exp-toggle" style="flex:1;">🔧 Расход</button>` : ''}
-            ${canFleetEdit ? `<button class="btn-tg js-gps-toggle" style="flex:1;">🛰️ GPS${hasGps ? ' ✓' : ''}</button>` : ''}
+            ${canPartsView ? `<button class="btn-copy js-parts-toggle" style="flex:1.05;">🔩 Детали${partsBadgeTxt}${partsDotHtml}</button>` : ''}
+            ${canFleetEdit ? `<button class="btn-tg js-gps-toggle" style="flex:0.85;">🛰️ GPS${hasGps ? ' ✓' : ''}</button>` : ''}
           </div>`;
         }
 
@@ -1693,10 +1851,26 @@
                 <div class="field-group"><label class="field-lbl" for="${ep}amt">Сумма (₽) *</label><input type="text" inputmode="numeric" id="${ep}amt" class="field-input" placeholder="2500"></div>
                 <div class="field-group"><label class="field-lbl" for="${ep}date">Дата</label><input type="date" id="${ep}date" class="field-input" value="${todayIso}"></div>
                 <div class="field-group"><label class="field-lbl" for="${ep}km">Пробег (км)</label><input type="text" inputmode="numeric" id="${ep}km" class="field-input" value="${c.currentMileage !== null ? c.currentMileage : ''}"></div>
-                <div class="field-group full"><label class="field-lbl" for="${ep}desc">Что сделано / сервис</label><input type="text" id="${ep}desc" class="field-input" placeholder="Напр. Замена масла + фильтр"></div>
+                <div class="field-group full"><label class="field-lbl" for="${ep}desc">Что сделано / сервис</label><input type="text" id="${ep}desc" class="field-input" placeholder="Напр. Замена колодок + диагностика"></div>
+                <div class="part-toggle-box">
+                  <label class="check-row" for="${ep}track" style="padding:0;">
+                    <input type="checkbox" id="${ep}track" class="js-exp-part-chk">
+                    <span><strong>🔩 Учесть замену детали (срок службы)</strong></span>
+                  </label>
+                  <div class="part-fields-grid hidden js-exp-part-fields">
+                    <div class="field-group full"><label class="field-lbl" for="${ep}pname">Деталь / узел *</label><input type="text" list="partsCatalogList" id="${ep}pname" class="field-input" placeholder="Напр. Колодки передние / Шаровая правая"></div>
+                    <div class="field-group full"><label class="field-lbl" for="${ep}pbrand">Бренд / артикул</label><input type="text" id="${ep}pbrand" class="field-input" placeholder="Напр. NIBK / CTR / оригинал"></div>
+                    <div class="field-group"><label class="field-lbl" for="${ep}pkm">План. ресурс (км)</label><input type="text" inputmode="numeric" id="${ep}pkm" class="field-input" placeholder="Необязательно"></div>
+                    <div class="field-group"><label class="field-lbl" for="${ep}pmon">План. ресурс (мес.)</label><input type="text" inputmode="numeric" id="${ep}pmon" class="field-input" placeholder="Необязательно"></div>
+                  </div>
+                </div>
                 <button class="btn-oil-done btn-full js-exp-save">💾 Сохранить расход</button>
               </div>
             </div>`;
+        }
+
+        if (canPartsView) {
+          editHtml += `<div class="expand-panel hidden js-parts-panel"></div>`;
         }
 
         if (canFleetEdit) {
@@ -1760,6 +1934,7 @@
         const panels = {
           car: card.querySelector('.js-car-panel'),
           exp: card.querySelector('.js-exp-panel'),
+          parts: card.querySelector('.js-parts-panel'),
           gps: card.querySelector('.js-gps-panel')
         };
         const toggleCarPanel = (key) => {
@@ -1789,6 +1964,37 @@
         if (canAddExpense) {
           card.querySelector('.js-exp-toggle').addEventListener('click', () => toggleCarPanel('exp'));
           card.querySelector('.js-exp-save').addEventListener('click', (e) => saveCarExpense(c, ep, e.target));
+          const pChk = card.querySelector('.js-exp-part-chk');
+          const pFields = card.querySelector('.js-exp-part-fields');
+          const catEl = card.querySelector('#' + ep + 'cat');
+          const pNameEl = card.querySelector('#' + ep + 'pname');
+          let userTouchedPartChk = false;
+          if (pChk && pFields) {
+            pChk.addEventListener('change', () => {
+              userTouchedPartChk = true;
+              pFields.classList.toggle('hidden', !pChk.checked);
+            });
+          }
+          if (catEl && pChk && pFields) {
+            catEl.addEventListener('change', () => {
+              if (!userTouchedPartChk && (catEl.value === 'Запчасти' || catEl.value === 'Шины / Шиномонтаж')) {
+                pChk.checked = true;
+                pFields.classList.remove('hidden');
+              }
+            });
+          }
+          if (pNameEl) {
+            pNameEl.addEventListener('input', () => applyPartPlanHint(ep + 'pname', ep + 'pkm', ep + 'pmon'));
+          }
+        }
+        if (canPartsView) {
+          card.querySelector('.js-parts-toggle').addEventListener('click', () => {
+            const wasHidden = panels.parts && panels.parts.classList.contains('hidden');
+            toggleCarPanel('parts');
+            if (wasHidden && panels.parts) {
+              loadCarPartsPanel(c, panels.parts, pp, ep, canPartsEdit, canAddExpense, () => toggleCarPanel('exp'));
+            }
+          });
         }
       });
     }
@@ -1832,20 +2038,72 @@
       finally { btn.textContent = old; btn.disabled = false; }
     }
 
+    function applyPartPlanHint(nameId, kmId, monId) {
+      const nameEl = document.getElementById(nameId);
+      const kmEl = document.getElementById(kmId);
+      const monEl = document.getElementById(monId);
+      if (!nameEl || !kmEl || !monEl) return;
+      const key = String(nameEl.value || '').trim().toLowerCase();
+      const preset = PARTS_DEFAULT_PLANS[key];
+      if (!preset) return;
+      if (preset.km > 0 && !kmEl.value.trim()) kmEl.placeholder = `Напр. ${preset.km}`;
+      if (preset.m > 0 && !monEl.value.trim()) monEl.placeholder = `Напр. ${preset.m}`;
+    }
+
+    function formatClosedPartNote(partRes) {
+      if (!partRes || !partRes.ok) return '';
+      let txt = `\n🔩 Деталь: ${partRes.partName}${partRes.partBrand ? ' (' + partRes.partBrand + ')' : ''} от ${partRes.installDateRu}`;
+      if (partRes.closedPrevious) {
+        const cp = partRes.closedPrevious;
+        const stats = [];
+        if (cp.servedKm !== null && cp.servedKm !== undefined) stats.push(`${Number(cp.servedKm).toLocaleString('ru-RU')} км`);
+        if (cp.servedAgeLabel && cp.servedAgeLabel !== '—') stats.push(cp.servedAgeLabel);
+        txt += `\n♻️ Прошлая${cp.brand ? ' (' + cp.brand + ')' : ''} отходила: ${stats.join(' / ') || '—'}`;
+      }
+      return txt;
+    }
+
     async function saveCarExpense(car, ep, btn) {
       const category = document.getElementById(ep + 'cat').value;
       const amount = cleanNumStr(document.getElementById(ep + 'amt').value);
       const date = document.getElementById(ep + 'date').value.trim();
       const mileage = cleanNumStr(document.getElementById(ep + 'km').value);
       const description = document.getElementById(ep + 'desc').value.trim();
+      const trackChk = document.getElementById(ep + 'track');
+      const trackPart = !!(trackChk && trackChk.checked);
+      const partName = trackPart ? document.getElementById(ep + 'pname').value.trim() : '';
+      const partBrand = trackPart ? document.getElementById(ep + 'pbrand').value.trim() : '';
+      const planKm = trackPart ? cleanNumStr(document.getElementById(ep + 'pkm').value) : '';
+      const planMonths = trackPart ? cleanNumStr(document.getElementById(ep + 'pmon').value) : '';
+
       if (!amount || Number(amount) <= 0) return notifyUser('Укажите сумму расхода больше 0 ₽.');
+      if (trackPart && !partName) return notifyUser('Укажите название детали/узла или снимите галочку учёта детали.');
+
+      const payload = { plate: car.plate, category, amount, date, mileage, description };
+      if (trackPart) {
+        payload.trackPart = 'true';
+        payload.partName = partName;
+        payload.partBrand = partBrand;
+        payload.planKm = planKm;
+        payload.planMonths = planMonths;
+      }
 
       const old = btn.textContent; btn.textContent = 'Сохранение...'; btn.disabled = true;
       try {
-        await callApi('addExpense', { plate: car.plate, category, amount, date, mileage, description }, 20000);
+        const res = await callApi('addExpense', payload, 20000);
         document.getElementById(ep + 'amt').value = '';
         document.getElementById(ep + 'desc').value = '';
-        notifyUser(`✅ Расход ${fmtMoney(amount)} ₽ (${category}) по ${car.plate} записан!`);
+        if (trackChk) {
+          trackChk.checked = false;
+          const wrapBox = trackChk.closest('.part-toggle-box');
+          const fBox = wrapBox ? wrapBox.querySelector('.js-exp-part-fields') : null;
+          if (fBox) fBox.classList.add('hidden');
+        }
+        if (document.getElementById(ep + 'pname')) document.getElementById(ep + 'pname').value = '';
+        if (document.getElementById(ep + 'pbrand')) document.getElementById(ep + 'pbrand').value = '';
+        if (document.getElementById(ep + 'pkm')) document.getElementById(ep + 'pkm').value = '';
+        if (document.getElementById(ep + 'pmon')) document.getElementById(ep + 'pmon').value = '';
+        notifyUser(`✅ Расход ${fmtMoney(amount)} ₽ (${category}) по ${car.plate} записан!${formatClosedPartNote(res && res.part)}`);
         await loadInitial();
       } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
@@ -1853,7 +2111,34 @@
 
     /* ==================== ФИНАНСЫ, НПД И РЕМОНТЫ ==================== */
 
-    function toggleQuickExpForm() { document.getElementById('quickExpForm').classList.toggle('hidden'); }
+    function toggleQuickExpForm() {
+      document.getElementById('quickExpForm').classList.toggle('hidden');
+      onQuickExpPlateChange();
+    }
+    function toggleQuickExpPartFields() {
+      const chk = document.getElementById('qexp_track_part');
+      const box = document.getElementById('qexp_part_fields');
+      if (chk && box) box.classList.toggle('hidden', !chk.checked);
+    }
+    function onQuickExpPlateChange() {
+      const pl = (document.getElementById('qexp_plate') || {}).value || 'ОБЩИЕ';
+      const wrap = document.getElementById('qexp_part_wrap');
+      if (wrap) wrap.classList.toggle('hidden', pl === 'ОБЩИЕ');
+      const car = findCarByPlate(pl);
+      const kmInp = document.getElementById('qexp_km');
+      if (car && car.currentMileage && kmInp && !kmInp.value.trim()) {
+        kmInp.value = String(car.currentMileage);
+      }
+    }
+    function onQuickExpCatChange() {
+      const cat = (document.getElementById('qexp_cat') || {}).value || '';
+      const pl = (document.getElementById('qexp_plate') || {}).value || 'ОБЩИЕ';
+      const chk = document.getElementById('qexp_track_part');
+      if (chk && pl !== 'ОБЩИЕ' && (cat === 'Запчасти' || cat === 'Шины / Шиномонтаж')) {
+        chk.checked = true;
+        toggleQuickExpPartFields();
+      }
+    }
 
     async function saveQuickExpense(btn) {
       const plate = document.getElementById('qexp_plate').value;
@@ -1862,16 +2147,37 @@
       const date = document.getElementById('qexp_date').value.trim();
       const mileage = cleanNumStr(document.getElementById('qexp_km').value);
       const description = document.getElementById('qexp_desc').value.trim();
+      const trackChk = document.getElementById('qexp_track_part');
+      const trackPart = !!(plate !== 'ОБЩИЕ' && trackChk && trackChk.checked);
+      const partName = trackPart ? document.getElementById('qexp_part_name').value.trim() : '';
+      const partBrand = trackPart ? document.getElementById('qexp_part_brand').value.trim() : '';
+      const planKm = trackPart ? cleanNumStr(document.getElementById('qexp_plan_km').value) : '';
+      const planMonths = trackPart ? cleanNumStr(document.getElementById('qexp_plan_m').value) : '';
+
       if (!amount || Number(amount) <= 0) return notifyUser('Укажите сумму расхода больше 0 ₽.');
+      if (trackPart && !partName) return notifyUser('Укажите название детали/узла или снимите галочку учёта детали.');
+
+      const payload = { plate, category, amount, date, mileage, description };
+      if (trackPart) {
+        payload.trackPart = 'true';
+        payload.partName = partName;
+        payload.partBrand = partBrand;
+        payload.planKm = planKm;
+        payload.planMonths = planMonths;
+      }
 
       const old = btn.textContent; btn.textContent = 'Сохранение...'; btn.disabled = true;
       try {
-        await callApi('addExpense', { plate, category, amount, date, mileage, description }, 20000);
+        const res = await callApi('addExpense', payload, 20000);
         document.getElementById('qexp_amt').value = '';
         document.getElementById('qexp_km').value = '';
         document.getElementById('qexp_desc').value = '';
+        if (trackChk) { trackChk.checked = false; toggleQuickExpPartFields(); }
+        ['qexp_part_name', 'qexp_part_brand', 'qexp_plan_km', 'qexp_plan_m'].forEach(id => {
+          const el = document.getElementById(id); if (el) el.value = '';
+        });
         document.getElementById('quickExpForm').classList.add('hidden');
-        notifyUser(`✅ Расход ${fmtMoney(amount)} ₽ записан!`);
+        notifyUser(`✅ Расход ${fmtMoney(amount)} ₽ записан!${formatClosedPartNote(res && res.part)}`);
         await loadFinance();
       } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
@@ -3239,7 +3545,7 @@
       if (tab === 'to') renderTo();
       if (tab === 'oil') renderOil();
       if (tab === 'stock') loadStockSummary();
-      if (tab === 'service') loadServiceLog();
+      if (tab === 'service') { if (currentServiceSubtab === 'parts') loadFleetParts(); else loadServiceLog(); }
       if (tab === 'access') loadAccessUsers();
     }
 
@@ -4155,6 +4461,27 @@ function buildStaffPwaShareText(name, url) {
           '<option value="ОБЩИЕ">ОБЩИЕ (чеки без авто)</option>';
         if (prevSrv) srvCar.value = prevSrv;
       }
+
+      const partsCar = document.getElementById('partsCarFilter');
+      if (partsCar) {
+        const prevP = partsCar.value;
+        partsCar.innerHTML = '<option value="">Все автомобили</option>' +
+          allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('');
+        if (prevP) partsCar.value = prevP;
+      }
+      const fpaPlate = document.getElementById('fpa_plate');
+      if (fpaPlate) {
+        const prevFpa = fpaPlate.value;
+        fpaPlate.innerHTML = allCars.map(c => `<option value="${escapeHtml(c.plate)}">${escapeHtml(c.plate)} — ${escapeHtml(c.model || '')}</option>`).join('');
+        if (prevFpa) fpaPlate.value = prevFpa;
+      }
+      const fpaDate = document.getElementById('fpa_date');
+      if (fpaDate && !fpaDate.value) fpaDate.value = todayIso;
+      const btnPartsQuickAdd = document.getElementById('btnPartsQuickAdd');
+      if (btnPartsQuickAdd) {
+        const canPE = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('service_bot') || hasPerm('finance');
+        btnPartsQuickAdd.classList.toggle('hidden', !canPE);
+      }
     }
 
     async function sendDriverPack6Now(driver, btn) {
@@ -4484,6 +4811,352 @@ function buildStaffPwaShareText(name, url) {
         await loadServiceLog();
       } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    /* ==================== УЧЁТ ДАТ ЗАМЕНЫ И СРОКА СЛУЖБЫ ДЕТАЛЕЙ ==================== */
+
+    function renderSingleActivePartHtml(it, opts) {
+      const o = opts || {};
+      const stCls = it.state === 'overdue' ? 'st-overdue' : (it.state === 'soon' ? 'st-soon' : '');
+      const barCls = it.state === 'overdue' ? 'overdue' : (it.state === 'soon' ? 'soon' : '');
+      const kmWalkedTxt = (it.kmUsed !== null && it.kmUsed !== undefined)
+        ? `прошла <strong>${Number(it.kmUsed).toLocaleString('ru-RU')} км</strong>`
+        : (it.installKm ? `уст. на <strong>${fmtKm(it.installKm)}</strong>` : 'пробег не указан');
+
+      const planPieces = [];
+      if (it.planKm > 0) planPieces.push(`ресурс ${Number(it.planKm).toLocaleString('ru-RU')} км${it.dueKm ? ' (до ' + fmtKm(it.dueKm) + ')' : ''}`);
+      if (it.planMonths > 0) planPieces.push(`${it.planMonths} мес.${it.dueDateRu ? ' (до ' + escapeHtml(it.dueDateRu) + ')' : ''}`);
+
+      const barHtml = (it.progressPct !== null && it.progressPct !== undefined)
+        ? `<div class="part-bar-track"><div class="part-bar-fill ${barCls}" style="width:${it.progressPct}%;"></div></div>`
+        : '';
+
+      const btns = [];
+      if (o.canReplace) {
+        btns.push(`<button type="button" class="btn-mini js-part-replace" data-name="${escapeHtml(it.partName)}" data-pkm="${it.planKm || ''}" data-pmon="${it.planMonths || ''}">🔄 Заменить</button>`);
+      }
+      if (o.canDelete) {
+        btns.push(`<button type="button" class="btn-mini js-part-del" data-id="${escapeHtml(it.partId)}" title="Удалить запись">🗑</button>`);
+      }
+
+      return `
+        <div class="part-item ${stCls}">
+          <div class="part-item-top">
+            <div style="flex:1;min-width:0;">
+              ${o.showPlate ? `<span class="dossier-badge">${escapeHtml(it.plate)}</span>` : ''}
+              <strong>${escapeHtml(it.partName)}</strong>${it.brand ? ` • <span style="color:var(--hint);">${escapeHtml(it.brand)}</span>` : ''}
+            </div>
+            <span class="status-pill ${it.pillClass || 'st-info'}">${escapeHtml(it.statusLabel || 'В работе')}</span>
+          </div>
+          <div>📅 Поставлена: <strong>${escapeHtml(it.installDateRu || '—')}</strong> (${escapeHtml(it.ageLabel || '—')}) • ${kmWalkedTxt}</div>
+          ${it.installKm ? `<div style="font-size:11.5px;color:var(--hint);">Пробег уст.: ${fmtKm(it.installKm)}${it.cost > 0 ? ` • Цена: ${fmtMoney(it.cost)} ₽` : ''}</div>` : (it.cost > 0 ? `<div style="font-size:11.5px;color:var(--hint);">Цена: ${fmtMoney(it.cost)} ₽</div>` : '')}
+          ${planPieces.length ? `<div style="font-size:11.5px;color:var(--hint);">🎯 План: ${planPieces.join(' • ')}</div>` : ''}
+          ${barHtml}
+          ${it.comment ? `<div style="font-size:11.5px;color:var(--hint);">💬 ${escapeHtml(it.comment)}</div>` : ''}
+          ${btns.length ? `<div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end;">${btns.join('')}</div>` : ''}
+        </div>`;
+    }
+
+    function renderSingleHistoryPartHtml(it, showPlate, canDelete) {
+      const servedPieces = [];
+      if (it.servedKm !== null && it.servedKm !== undefined) servedPieces.push(`<strong>${Number(it.servedKm).toLocaleString('ru-RU')} км</strong>`);
+      if (it.servedAgeLabel && it.servedAgeLabel !== '—') servedPieces.push(`<strong>${escapeHtml(it.servedAgeLabel)}</strong>`);
+      return `
+        <div class="part-item">
+          <div class="part-item-top">
+            <div style="flex:1;min-width:0;">
+              ${showPlate ? `<span class="dossier-badge">${escapeHtml(it.plate)}</span>` : ''}
+              <strong>${escapeHtml(it.partName)}</strong>${it.brand ? ` • <span style="color:var(--hint);">${escapeHtml(it.brand)}</span>` : ''}
+            </div>
+            <span class="status-pill st-service">Снята</span>
+          </div>
+          <div>⏱ Отходила: ${servedPieces.length ? servedPieces.join(' / ') : '—'}</div>
+          <div style="font-size:11.5px;color:var(--hint);">
+            📅 ${escapeHtml(it.installDateRu || '—')} → ${escapeHtml(it.removeDateRu || '—')}
+            ${it.installKm ? ` • ${fmtKm(it.installKm)}${it.removeKm ? ' → ' + fmtKm(it.removeKm) : ''}` : ''}
+            ${it.cost > 0 ? ` • ${fmtMoney(it.cost)} ₽` : ''}
+          </div>
+          ${it.comment ? `<div style="font-size:11.5px;color:var(--hint);">💬 ${escapeHtml(it.comment)}</div>` : ''}
+          ${canDelete ? `<div style="display:flex;justify-content:flex-end;margin-top:5px;"><button type="button" class="btn-mini js-part-del" data-id="${escapeHtml(it.partId)}" title="Удалить">🗑</button></div>` : ''}
+        </div>`;
+    }
+
+    async function loadCarPartsPanel(car, panel, pp, ep, canPartsEdit, canAddExpense, openExpCallback) {
+      panel.innerHTML = '<div class="pay-item-meta">⏳ Загрузка установленных деталей и истории...</div>';
+      try {
+        const data = await callApi('carParts', { plate: car.plate }, 20000);
+        renderCarPartsPanel(car, panel, pp, ep, data, canPartsEdit, canAddExpense, openExpCallback);
+      } catch (err) {
+        panel.innerHTML = `<div style="color:#dc2626;font-size:12px;">Ошибка загрузки деталей: ${escapeHtml(err.message || err)}</div>`;
+      }
+    }
+
+    function renderCarPartsPanel(car, panel, pp, ep, data, canPartsEdit, canAddExpense, openExpCallback) {
+      const active = (data && data.active) || [];
+      const history = (data && data.history) || [];
+      const canDel = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('finance');
+      const todayIso = todayIsoLocal();
+
+      const activeHtml = active.length
+        ? active.map(it => renderSingleActivePartHtml(it, {
+            showPlate: false,
+            canReplace: canAddExpense || canPartsEdit,
+            canDelete: canDel
+          })).join('')
+        : '<div class="pay-item-meta" style="margin-bottom:8px;">Установленные детали ещё не добавлялись. Можно записать через «🔧 Расход» (с галочкой 🔩) или кнопкой ниже.</div>';
+
+      const histHtml = history.length
+        ? `
+          <div style="margin-top:8px;">
+            <button type="button" class="btn-copy js-car-parts-hist-toggle" style="width:100%;">📜 История снятых деталей (${history.length}) ▾</button>
+            <div class="hidden js-car-parts-hist-list" style="margin-top:8px;">
+              ${history.map(it => renderSingleHistoryPartHtml(it, false, canDel)).join('')}
+            </div>
+          </div>`
+        : '';
+
+      const addFormHtml = canPartsEdit
+        ? `
+          <div style="margin-top:8px;">
+            <button type="button" class="btn-oil-done js-car-part-add-toggle" style="width:100%;">➕ Записать деталь (без расхода)</button>
+            <div class="hidden js-car-part-add-box" style="margin-top:8px;">
+              <div class="doc-edit" style="margin-top:0;">
+                <div class="field-group full"><label class="field-lbl" for="${pp}name">Деталь / узел *</label><input type="text" list="partsCatalogList" id="${pp}name" class="field-input" placeholder="Напр. Шаровая правая"></div>
+                <div class="field-group full"><label class="field-lbl" for="${pp}brand">Бренд / артикул</label><input type="text" id="${pp}brand" class="field-input" placeholder="Напр. CTR / NIBK"></div>
+                <div class="field-group"><label class="field-lbl" for="${pp}date">Дата установки</label><input type="date" id="${pp}date" class="field-input" value="${todayIso}"></div>
+                <div class="field-group"><label class="field-lbl" for="${pp}km">Пробег (км)</label><input type="text" inputmode="numeric" id="${pp}km" class="field-input" value="${car.currentMileage !== null ? car.currentMileage : ''}"></div>
+                <div class="field-group"><label class="field-lbl" for="${pp}pkm">План. ресурс (км)</label><input type="text" inputmode="numeric" id="${pp}pkm" class="field-input" placeholder="Необязательно"></div>
+                <div class="field-group"><label class="field-lbl" for="${pp}pmon">План. ресурс (мес.)</label><input type="text" inputmode="numeric" id="${pp}pmon" class="field-input" placeholder="Необязательно"></div>
+                <div class="field-group full"><label class="field-lbl" for="${pp}note">Комментарий</label><input type="text" id="${pp}note" class="field-input" placeholder="Напр. Установлена со склада"></div>
+                <button type="button" class="btn-save btn-full js-car-part-add-save">💾 Сохранить установку детали</button>
+              </div>
+            </div>
+          </div>`
+        : '';
+
+      panel.innerHTML = `
+        <div class="pay-subhead" style="margin-top:0;">🔩 Установленные детали (${active.length}) — ${escapeHtml(car.plate)}</div>
+        ${activeHtml}
+        ${addFormHtml}
+        ${histHtml}`;
+
+      const hBtn = panel.querySelector('.js-car-parts-hist-toggle');
+      const hList = panel.querySelector('.js-car-parts-hist-list');
+      if (hBtn && hList) hBtn.addEventListener('click', () => hList.classList.toggle('hidden'));
+
+      const addToggle = panel.querySelector('.js-car-part-add-toggle');
+      const addBox = panel.querySelector('.js-car-part-add-box');
+      if (addToggle && addBox) {
+        addToggle.addEventListener('click', () => addBox.classList.toggle('hidden'));
+        const pNameEl = panel.querySelector('#' + pp + 'name');
+        if (pNameEl) pNameEl.addEventListener('input', () => applyPartPlanHint(pp + 'name', pp + 'pkm', pp + 'pmon'));
+        panel.querySelector('.js-car-part-add-save').addEventListener('click', async (ev) => {
+          const btn = ev.target;
+          const partName = document.getElementById(pp + 'name').value.trim();
+          const partBrand = document.getElementById(pp + 'brand').value.trim();
+          const date = document.getElementById(pp + 'date').value.trim();
+          const mileage = cleanNumStr(document.getElementById(pp + 'km').value);
+          const planKm = cleanNumStr(document.getElementById(pp + 'pkm').value);
+          const planMonths = cleanNumStr(document.getElementById(pp + 'pmon').value);
+          const comment = document.getElementById(pp + 'note').value.trim();
+          if (!partName) return notifyUser('Укажите название детали или узла.');
+          const old = btn.textContent; btn.textContent = 'Сохраняем...'; btn.disabled = true;
+          try {
+            const res = await callApi('addPartReplacement', {
+              plate: car.plate, partName, partBrand, date, mileage, planKm, planMonths, comment
+            }, 20000);
+            notifyUser(`✅ Деталь записана!${formatClosedPartNote(res)}`);
+            await loadCarPartsPanel(car, panel, pp, ep, canPartsEdit, canAddExpense, openExpCallback);
+          } catch (err) { showError(err); }
+          finally { btn.textContent = old; btn.disabled = false; }
+        });
+      }
+
+      panel.querySelectorAll('.js-part-replace').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const nm = btn.dataset.name || '';
+          const pkm = btn.dataset.pkm || '';
+          const pmon = btn.dataset.pmon || '';
+          if (canAddExpense && openExpCallback && document.getElementById(ep + 'pname')) {
+            openExpCallback();
+            const catEl = document.getElementById(ep + 'cat');
+            if (catEl) catEl.value = 'Запчасти';
+            const chk = document.getElementById(ep + 'track');
+            if (chk) {
+              chk.checked = true;
+              const fBox = chk.closest('.part-toggle-box').querySelector('.js-exp-part-fields');
+              if (fBox) fBox.classList.remove('hidden');
+            }
+            document.getElementById(ep + 'pname').value = nm;
+            if (pkm) document.getElementById(ep + 'pkm').value = pkm;
+            if (pmon) document.getElementById(ep + 'pmon').value = pmon;
+            const amtEl = document.getElementById(ep + 'amt');
+            if (amtEl) amtEl.focus();
+          } else if (addBox && document.getElementById(pp + 'name')) {
+            addBox.classList.remove('hidden');
+            document.getElementById(pp + 'name').value = nm;
+            if (pkm) document.getElementById(pp + 'pkm').value = pkm;
+            if (pmon) document.getElementById(pp + 'pmon').value = pmon;
+            document.getElementById(pp + 'brand').focus();
+          }
+        });
+      });
+
+      panel.querySelectorAll('.js-part-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!(await askConfirm('Удалить эту запись детали из журнала «Замены_деталей»?'))) return;
+          btn.disabled = true;
+          try {
+            await callApi('deletePartReplacement', { partId: btn.dataset.id }, 15000);
+            notifyUser('🗑 Запись детали удалена.');
+            await loadCarPartsPanel(car, panel, pp, ep, canPartsEdit, canAddExpense, openExpCallback);
+          } catch (err) { btn.disabled = false; showError(err); }
+        });
+      });
+    }
+
+    function switchServiceSubtab(sub) {
+      currentServiceSubtab = sub === 'parts' ? 'parts' : 'log';
+      document.getElementById('srvSubLogBtn').classList.toggle('active', currentServiceSubtab === 'log');
+      document.getElementById('srvSubPartsBtn').classList.toggle('active', currentServiceSubtab === 'parts');
+      document.getElementById('srvSubLogWrap').classList.toggle('hidden', currentServiceSubtab !== 'log');
+      document.getElementById('srvSubPartsWrap').classList.toggle('hidden', currentServiceSubtab !== 'parts');
+      if (currentServiceSubtab === 'parts') loadFleetParts();
+      else loadServiceLog();
+    }
+
+    function toggleFleetPartAddForm() {
+      const box = document.getElementById('fleetPartAddForm');
+      if (!box) return;
+      const opening = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      if (opening) onFleetPartPlateChange();
+    }
+
+    function onFleetPartPlateChange() {
+      const pl = (document.getElementById('fpa_plate') || {}).value || '';
+      const car = findCarByPlate(pl);
+      const kmInp = document.getElementById('fpa_km');
+      if (car && car.currentMileage && kmInp) kmInp.value = String(car.currentMileage);
+    }
+
+    async function saveFleetPartStandalone(btn) {
+      const plate = document.getElementById('fpa_plate').value;
+      const partName = document.getElementById('fpa_name').value.trim();
+      const partBrand = document.getElementById('fpa_brand').value.trim();
+      const date = document.getElementById('fpa_date').value.trim();
+      const mileage = cleanNumStr(document.getElementById('fpa_km').value);
+      const planKm = cleanNumStr(document.getElementById('fpa_plan_km').value);
+      const planMonths = cleanNumStr(document.getElementById('fpa_plan_m').value);
+      const comment = document.getElementById('fpa_note').value.trim();
+      if (!plate) return notifyUser('Выберите автомобиль.');
+      if (!partName) return notifyUser('Укажите название детали / узла.');
+
+      const old = btn.textContent; btn.textContent = 'Сохраняем...'; btn.disabled = true;
+      try {
+        const res = await callApi('addPartReplacement', {
+          plate, partName, partBrand, date, mileage, planKm, planMonths, comment
+        }, 20000);
+        ['fpa_name', 'fpa_brand', 'fpa_plan_km', 'fpa_plan_m', 'fpa_note'].forEach(id => {
+          const el = document.getElementById(id); if (el) el.value = '';
+        });
+        document.getElementById('fleetPartAddForm').classList.add('hidden');
+        notifyUser(`✅ Деталь записана!${formatClosedPartNote(res)}`);
+        await loadFleetParts();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    function filterFleetParts(filter, btn) {
+      currentFleetPartsFilter = filter;
+      document.querySelectorAll('#srvSubPartsWrap .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderFleetParts();
+    }
+
+    async function loadFleetParts() {
+      clearError();
+      const list = document.getElementById('fleetPartsList');
+      list.innerHTML = '<div class="msg">Загрузка ресурса деталей...</div>';
+      try {
+        const plate = (document.getElementById('partsCarFilter') || {}).value || '';
+        fleetPartsData = await callApi('carParts', { plate }, 20000);
+        renderFleetParts();
+      } catch (err) { showError(err); }
+    }
+
+    function renderFleetParts() {
+      const totBox = document.getElementById('fleetPartsTotalsBox');
+      const list = document.getElementById('fleetPartsList');
+      if (!fleetPartsData) return;
+
+      const t = fleetPartsData.totals || {};
+      const active = fleetPartsData.active || [];
+      const history = fleetPartsData.history || [];
+      const brands = fleetPartsData.brandStats || [];
+      const canDel = hasPerm('fleet_edit') || hasPerm('osago_to_edit') || hasPerm('finance');
+
+      totBox.innerHTML = `
+        <div class="fin-grid">
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">🔩 Стоят на авто</div>
+            <div class="fin-kpi-val">${t.activeCount || 0}</div>
+            <div class="fin-kpi-sub">В истории снятых: ${t.historyCount || 0}</div>
+          </div>
+          <div class="fin-kpi">
+            <div class="fin-kpi-lbl">🔴 Вышел / 🟡 Скоро</div>
+            <div class="fin-kpi-val" style="color:${(t.overdueCount || 0) > 0 ? '#dc2626' : ((t.soonCount || 0) > 0 ? '#d97706' : '#16a34a')};">${t.overdueCount || 0} / ${t.soonCount || 0}</div>
+            <div class="fin-kpi-sub">По заданному ресурсу</div>
+          </div>
+        </div>`;
+
+      if (currentFleetPartsFilter === 'brands') {
+        if (!brands.length) {
+          list.innerHTML = '<div class="msg">Статистика ходимости брендов появится автоматически после первых повторных замен одних и тех же узлов.</div>';
+          return;
+        }
+        list.innerHTML = `<div class="card"><div class="pay-subhead" style="margin-top:0;">📊 Средняя ходимость брендов (по снятым деталям)</div>` +
+          brands.map(b => `
+            <div class="fin-row">
+              <div class="fin-row-left">
+                <strong>${escapeHtml(b.partName)}</strong> • ${escapeHtml(b.brand)}
+                <div class="fin-row-sub">Замен учтено: ${b.count} • Средний срок: ${escapeHtml(b.avgAgeLabel)}</div>
+              </div>
+              <div class="fin-row-right">${b.avgKm !== null ? `${Number(b.avgKm).toLocaleString('ru-RU')} км` : escapeHtml(b.avgAgeLabel)}</div>
+            </div>`).join('') + '</div>';
+        return;
+      }
+
+      if (currentFleetPartsFilter === 'history') {
+        if (!history.length) {
+          list.innerHTML = '<div class="msg">История снятых деталей пока пуста — она наполняется автоматически при повторной замене узла.</div>';
+          return;
+        }
+        list.innerHTML = `<div class="card">${history.map(it => renderSingleHistoryPartHtml(it, true, canDel)).join('')}</div>`;
+      } else {
+        const items = currentFleetPartsFilter === 'urgent'
+          ? active.filter(x => x.state === 'overdue' || x.state === 'soon')
+          : active;
+        if (!items.length) {
+          list.innerHTML = currentFleetPartsFilter === 'urgent'
+            ? '<div class="msg">✅ Срочных деталей по ресурсу сейчас нет.</div>'
+            : '<div class="msg">Записей пока нет. Нажмите «➕ Деталь» выше или отметьте галочку «🔩 Учесть замену детали» в кнопке «🔧 Расход» на машине.</div>';
+          return;
+        }
+        list.innerHTML = `<div class="card">${items.map(it => renderSingleActivePartHtml(it, { showPlate: true, canReplace: false, canDelete: canDel })).join('')}</div>`;
+      }
+
+      list.querySelectorAll('.js-part-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!(await askConfirm('Удалить эту запись детали?'))) return;
+          btn.disabled = true;
+          try {
+            await callApi('deletePartReplacement', { partId: btn.dataset.id }, 15000);
+            notifyUser('🗑 Запись детали удалена.');
+            await loadFleetParts();
+          } catch (err) { btn.disabled = false; showError(err); }
+        });
+      });
     }
 
     function updateBackendPillUi() {
