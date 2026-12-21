@@ -1835,8 +1835,11 @@
 
     async function callApiPost(action, bodyObj, timeoutMs) {
       const uploadId = 'up_' + Date.now() + '_' + Math.floor(Math.random() * 90000 + 10000);
+      const cfg = getApiConfigSafe();
+      const isSelfHost = !!cfg.isSelfHost();
       const initData = resolveInitData();
-      const pwaToken = !initData ? extractCleanPwaToken(getApiConfigSafe().getPwaToken()) : '';
+      const pwaToken = !initData ? extractCleanPwaToken(cfg.getPwaToken()) : '';
+      const extraHeaders = (isSelfHost && typeof cfg.getExtraHeaders === 'function') ? cfg.getExtraHeaders() : {};
       const fullPayload = Object.assign({}, bodyObj || {}, {
         action,
         uploadId,
@@ -1846,17 +1849,20 @@
       const jsonStr = JSON.stringify(fullPayload);
       const url = getActiveApiUrl();
 
-      // 1) Основной POST (text/plain = без CORS preflight OPTIONS)
+      // 1) Основной POST (для GAS text/plain без CORS preflight; для локального сервера — JSON + Bearer)
       let directErr = null;
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 55000) : null;
         try {
+          const headers = isSelfHost
+            ? Object.assign({ 'Content-Type': 'application/json' }, extraHeaders)
+            : { 'Content-Type': 'text/plain;charset=utf-8' };
           const resp = await fetch(url, {
             method: 'POST',
             credentials: 'omit',
             redirect: 'follow',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            headers,
             body: jsonStr,
             signal: ctrl ? ctrl.signal : undefined
           });
@@ -1868,9 +1874,10 @@
         } finally { if (timer) clearTimeout(timer); }
       } catch (e) {
         directErr = e;
+        if (isSelfHost) throw directErr;
       }
 
-      // 2) Страховка для строгих WebView: проверяем кэш (вдруг 1-й POST уже дошёл), иначе шлём no-cors + поллинг
+      // 2) Страховка для строгих WebView (только для GAS): проверяем кэш, иначе шлём no-cors + поллинг
       const checkOnce = async () => {
         try { return await callApi('checkAppUpload', { uploadId }, 10000); }
         catch (e) { return { found: false }; }
@@ -2680,6 +2687,14 @@
           editHtml += `
             <div class="expand-panel hidden js-gps-panel">
               <div class="pay-subhead" style="margin-top:0;">🛰️ GPS-трекер SinoTrack ST-907M (Tele2)</div>
+              <div class="upload-box" style="margin-top:0;margin-bottom:8px;">
+                <input type="file" id="${gp}aifiles" class="hidden js-gps-ai-input" accept="image/*" multiple>
+                <button type="button" class="btn-oil-done js-gps-ai-btn" style="width:100%;">📷 Скан трекера / SIM / скрина (ИИ)</button>
+                <div style="font-size:11px;color:var(--hint);margin-top:5px;line-height:1.35;">
+                  Выберите 1–3 фото сразу (наклейка IMEI/ID, холдер SIM Tele2 или скрин SinoTrack Pro) — ИИ сам заполнит поля ниже.
+                </div>
+                <div class="ai-result-card hidden js-gps-ai-res"></div>
+              </div>
               <div class="doc-edit">
                 <div class="field-group"><label class="field-lbl" for="${gp}imei">IMEI / ID трекера</label><input type="text" inputmode="numeric" id="${gp}imei" class="field-input" value="${escapeHtml(c.gpsImei || '')}" placeholder="9170..."></div>
                 <div class="field-group"><label class="field-lbl" for="${gp}sim">Номер SIM (Tele2)</label><input type="tel" id="${gp}sim" class="field-input" value="${escapeHtml(c.gpsSim || '')}" placeholder="+7950..."></div>
@@ -2754,7 +2769,15 @@
           card.querySelector('.js-car-toggle').addEventListener('click', () => toggleCarPanel('car'));
           card.querySelector('.js-gps-toggle').addEventListener('click', () => toggleCarPanel('gps'));
           card.querySelector('.js-car-save').addEventListener('click', (e) => saveCarCard(c, p, e.target));
-          card.querySelector('.js-gps-save').addEventListener('click', (e) => saveCarGps(c, gp, e.target));
+          const gpsSaveBtn = card.querySelector('.js-gps-save');
+          gpsSaveBtn.addEventListener('click', (e) => saveCarGps(c, gp, e.target));
+          const gpsAiBtn = card.querySelector('.js-gps-ai-btn');
+          const gpsAiInput = card.querySelector('.js-gps-ai-input');
+          const gpsAiRes = card.querySelector('.js-gps-ai-res');
+          if (gpsAiBtn && gpsAiInput) {
+            gpsAiBtn.addEventListener('click', () => gpsAiInput.click());
+            gpsAiInput.addEventListener('change', () => scanCarGpsAiFromInput(c, gp, gpsAiInput, gpsAiBtn, gpsAiRes, gpsSaveBtn));
+          }
 
           const getGpsCreds = () => ({
             sim: document.getElementById(gp + 'sim').value.trim(),
@@ -2853,6 +2876,97 @@
         await loadInitial();
       } catch (err) { showError(err); }
       finally { btn.textContent = old; btn.disabled = false; }
+    }
+
+    async function scanCarGpsAiFromInput(car, gp, fileInput, btn, resBox, saveBtn) {
+      const filesList = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+      if (!filesList.length) return;
+      if (filesList.length > 3) {
+        fileInput.value = '';
+        return notifyUser('За один скан можно выбрать до 3 фото (например, скрин SinoTrack Pro или трекер + SIM).');
+      }
+
+      const oldText = btn.textContent;
+      btn.textContent = `🤖 ИИ считывает (${filesList.length} фото)...`;
+      btn.disabled = true;
+      if (resBox) {
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = '⏳ Распознаём ID устройства и номер SIM через ИИ...';
+      }
+
+      try {
+        const encoded = [];
+        for (const f of filesList) {
+          encoded.push(await readFileForUpload(f, 1600));
+        }
+
+        const res = await callApiPost('scanCarGpsAi', {
+          plate: car.plate || '',
+          files: encoded
+        }, 65000);
+
+        const imeiInp = document.getElementById(gp + 'imei');
+        const simInp = document.getElementById(gp + 'sim');
+        const passInp = document.getElementById(gp + 'pass');
+
+        const imeiVal = String((res && res.gpsImei) || '').trim();
+        const simVal = String((res && res.gpsSim) || '').trim();
+        const passVal = String((res && res.gpsPass) || '').trim();
+        const detectedPlate = String((res && res.detectedPlate) || '').trim();
+        const plateMismatch = !!(detectedPlate && car.plate && normPlateKey(detectedPlate) !== normPlateKey(car.plate));
+
+        const filled = [];
+        if (imeiVal && imeiInp) { imeiInp.value = imeiVal; filled.push(`ID / IMEI: <strong>${escapeHtml(imeiVal)}</strong>`); }
+        if (simVal && simInp) { simInp.value = simVal; filled.push(`SIM: <strong>${escapeHtml(simVal)}</strong>`); }
+        if (passVal && passInp) { passInp.value = passVal; filled.push(`Пароль: <strong>${escapeHtml(passVal)}</strong>`); }
+
+        if (resBox) {
+          resBox.classList.remove('hidden');
+          const warnPlateHtml = plateMismatch
+            ? `<div style="margin:6px 0;padding:7px 9px;border-radius:8px;background:rgba(220,38,38,0.12);border:1px solid #dc2626;color:#b91c1c;font-weight:700;">⚠️ Внимание: на скрине указано авто «${escapeHtml(detectedPlate)}», а открыта карточка ${escapeHtml(car.plate)}! Проверьте, тот ли это скриншот.</div>`
+            : (detectedPlate ? `<div>• Авто на скрине: <strong>${escapeHtml(detectedPlate)}</strong> ✓</div>` : '');
+          if (filled.length) {
+            const noteLine = res && res.note ? `<br><span style="color:var(--hint);">${escapeHtml(res.note)}</span>` : '';
+            resBox.innerHTML =
+              `<strong>✅ ИИ заполнил поля GPS (${escapeHtml(car.plate)}):</strong><br>` +
+              filled.map(x => `• ${x}`).join('<br>') +
+              warnPlateHtml +
+              noteLine +
+              `<br><span style="color:#15803d;font-weight:700;">Проверьте цифры ниже и нажмите «💾 Сохранить GPS».</span>`;
+          } else {
+            resBox.innerHTML =
+              `<strong>⚠️ ИИ не нашёл ID трекера или номер SIM на фото.</strong><br>` +
+              warnPlateHtml +
+              `${escapeHtml((res && res.note) || 'Попробуйте загрузить скрин SinoTrack Pro или фото наклейки трекера/SIM ближе и без бликов.')}`;
+          }
+        }
+
+        if (filled.length) {
+          if (saveBtn) saveBtn.textContent = '💾 Сохранить GPS ✓';
+          notifyUser(
+            plateMismatch
+              ? `⚠️ Поля заполнены, но на скрине авто ${detectedPlate}, а карточка — ${car.plate}! Проверьте перед сохранением.`
+              : `✅ ИИ заполнил GPS для ${car.plate} — проверьте и нажмите «Сохранить GPS»!`
+          );
+        } else {
+          notifyUser('⚠️ Не удалось распознать ID трекера или номер SIM на фото.');
+        }
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : String(err);
+        if (resBox) {
+          if (/неизвестн|unknown|action/i.test(msg)) {
+            resBox.classList.remove('hidden');
+            resBox.innerHTML = `<strong>⚠️ Сервер ещё не обновлён под ИИ-скан GPS.</strong><br>Для GAS добавьте <code>scanCarGpsAi</code> из <code>GAS_GPS_AI_PATCH.js</code>; для домашнего сервера обновите FastAPI из Этапа 1.`;
+          } else {
+            resBox.classList.add('hidden');
+          }
+        }
+        showError(err);
+      } finally {
+        if (fileInput) fileInput.value = '';
+        btn.textContent = oldText;
+        btn.disabled = false;
+      }
     }
 
     function applyPartPlanHint(nameId, kmId, monId) {
