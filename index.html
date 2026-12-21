@@ -2684,22 +2684,45 @@
         }
 
         if (canFleetEdit) {
+          const maskTail = (v) => {
+            const s = String(v || '').trim();
+            return s.length > 4 ? ('••••' + s.slice(-4)) : (s ? '••••' : '');
+          };
+          const gpsMaskedParts = [];
+          if (c.gpsImei) gpsMaskedParts.push('ID ' + maskTail(c.gpsImei));
+          if (c.gpsSim) gpsMaskedParts.push('SIM ' + maskTail(c.gpsSim));
+          const gpsStatusRowHtml = hasGps
+            ? `<div class="bot-status-row" style="margin-bottom:8px;">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">🔒 <strong>Данные скрыты</strong>${gpsMaskedParts.length ? ' <span style="color:var(--hint);">(' + escapeHtml(gpsMaskedParts.join(' • ')) + ')</span>' : ''}</span>
+                <button type="button" class="btn-mini js-gps-edit-toggle">✏️ Изменить</button>
+              </div>`
+            : '';
+
           editHtml += `
             <div class="expand-panel hidden js-gps-panel">
               <div class="pay-subhead" style="margin-top:0;">🛰️ GPS-трекер SinoTrack ST-907M (Tele2)</div>
-              <div class="upload-box" style="margin-top:0;margin-bottom:8px;">
-                <input type="file" id="${gp}aifiles" class="hidden js-gps-ai-input" accept="image/*" multiple>
-                <button type="button" class="btn-oil-done js-gps-ai-btn" style="width:100%;">📷 Скан трекера / SIM / скрина (ИИ)</button>
-                <div style="font-size:11px;color:var(--hint);margin-top:5px;line-height:1.35;">
-                  Выберите 1–3 фото сразу (наклейка IMEI/ID, холдер SIM Tele2 или скрин SinoTrack Pro) — ИИ сам заполнит поля ниже.
+              ${gpsStatusRowHtml}
+              <div class="js-gps-edit-wrap${hasGps ? ' hidden' : ''}" style="margin-bottom:8px;">
+                <div class="upload-box" style="margin-top:0;margin-bottom:8px;">
+                  <input type="file" id="${gp}aifiles" class="hidden js-gps-ai-input" accept="image/*" multiple>
+                  <button type="button" class="btn-oil-done js-gps-ai-btn" style="width:100%;">📷 Скан трекера / SIM / скрина (ИИ)</button>
+                  <div style="font-size:11px;color:var(--hint);margin-top:5px;line-height:1.35;">
+                    Выберите 1–3 фото сразу (наклейка IMEI/ID, холдер SIM Tele2 или скрин SinoTrack Pro) — ИИ сам заполнит поля ниже.
+                  </div>
+                  <div class="ai-result-card hidden js-gps-ai-res"></div>
                 </div>
-                <div class="ai-result-card hidden js-gps-ai-res"></div>
-              </div>
-              <div class="doc-edit">
-                <div class="field-group"><label class="field-lbl" for="${gp}imei">IMEI / ID трекера</label><input type="text" inputmode="numeric" id="${gp}imei" class="field-input" value="${escapeHtml(c.gpsImei || '')}" placeholder="9170..."></div>
-                <div class="field-group"><label class="field-lbl" for="${gp}sim">Номер SIM (Tele2)</label><input type="tel" id="${gp}sim" class="field-input" value="${escapeHtml(c.gpsSim || '')}" placeholder="+7950..."></div>
-                <div class="field-group"><label class="field-lbl" for="${gp}pass">Пароль SMS</label><input type="text" inputmode="numeric" id="${gp}pass" class="field-input" value="${escapeHtml(c.gpsPass || '0000')}" placeholder="0000"></div>
-                <div class="field-group" style="justify-content:flex-end;"><button class="btn-save js-gps-save" style="height:36px;">💾 Сохранить GPS</button></div>
+                <div class="doc-edit" style="margin-top:0;">
+                  <div class="field-group"><label class="field-lbl" for="${gp}imei">IMEI / ID трекера</label><input type="text" inputmode="numeric" id="${gp}imei" class="field-input" value="${escapeHtml(c.gpsImei || '')}" placeholder="9170..."></div>
+                  <div class="field-group"><label class="field-lbl" for="${gp}sim">Номер SIM (Tele2)</label><input type="tel" id="${gp}sim" class="field-input" value="${escapeHtml(c.gpsSim || '')}" placeholder="+7950..."></div>
+                  <div class="field-group">
+                    <label class="field-lbl" for="${gp}pass">Пароль SMS</label>
+                    <div class="pwd-row">
+                      <input type="password" inputmode="numeric" id="${gp}pass" class="field-input" value="${escapeHtml(c.gpsPass || '0000')}" placeholder="0000" autocomplete="off">
+                      <button type="button" class="btn-eye" onclick="toggleSecretField('${gp}pass', this)" title="Показать / скрыть пароль">👁</button>
+                    </div>
+                  </div>
+                  <div class="field-group" style="justify-content:flex-end;"><button class="btn-save js-gps-save" style="height:38px;">💾 Сохранить GPS</button></div>
+                </div>
               </div>
               <div class="gps-cmds">
                 <button class="btn-tg js-gps-loc">📍 Координаты (669)</button>
@@ -2771,6 +2794,15 @@
           card.querySelector('.js-car-save').addEventListener('click', (e) => saveCarCard(c, p, e.target));
           const gpsSaveBtn = card.querySelector('.js-gps-save');
           gpsSaveBtn.addEventListener('click', (e) => saveCarGps(c, gp, e.target));
+          const gpsEditToggleBtn = card.querySelector('.js-gps-edit-toggle');
+          const gpsEditWrap = card.querySelector('.js-gps-edit-wrap');
+          if (gpsEditToggleBtn && gpsEditWrap) {
+            gpsEditToggleBtn.addEventListener('click', () => {
+              const opening = gpsEditWrap.classList.contains('hidden');
+              gpsEditWrap.classList.toggle('hidden', !opening);
+              gpsEditToggleBtn.textContent = opening ? '🔒 Скрыть' : '✏️ Изменить';
+            });
+          }
           const gpsAiBtn = card.querySelector('.js-gps-ai-btn');
           const gpsAiInput = card.querySelector('.js-gps-ai-input');
           const gpsAiRes = card.querySelector('.js-gps-ai-res');
