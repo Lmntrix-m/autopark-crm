@@ -872,7 +872,7 @@
 
     <div id="finesSection" class="hidden">
       <div class="evening-bar">
-        <button class="btn-evening" id="btnSyncFines" style="flex:1.2;" onclick="syncFinesFromGmailNow(this)">🔄 Gmail (14 дн.)</button>
+        <button class="btn-evening" id="btnSyncFines" style="flex:1.2;" onclick="syncFinesFromGmailNow(this)">🔄 Gmail (35/90 дн.)</button>
         <button class="btn-oil-done" style="flex:1;white-space:nowrap;" onclick="toggleFineScreenUploadPanel()">📸 Скан штрафа (ИИ)</button>
       </div>
       <div id="fineScreenUploadPanel" class="card hidden">
@@ -3698,7 +3698,7 @@
     async function syncFinesFromGmailNow(btn) {
       const old = btn.textContent; btn.textContent = 'Проверяем Gmail...'; btn.disabled = true;
       try {
-        const res = await callApi('syncFines', { daysBack: '14' }, 45000);
+        const res = await callApi('syncFines', { daysBack: '35' }, 65000);
         const lines = [
           '✅ Проверка Gmail завершена!',
           `• Новых штрафов: ${res.added || 0}`,
