@@ -177,8 +177,8 @@
     <form id="driverForm" novalidate>
       <!-- 1. Фото документов + ИИ-автозаполнение -->
       <div class="card">
-        <div class="sec-title">1. Сначала загрузите фото документов — ИИ заполнит анкету сам</div>
-        <div class="hint" style="margin-top:0;margin-bottom:10px;">Прикрепите чёткие фото без бликов и нажмите синюю кнопку — поля ниже заполнятся автоматически.</div>
+        <div class="sec-title" id="step1Title">1. Сначала загрузите фото документов — ИИ заполнит анкету сам</div>
+        <div class="hint" id="step1Hint" style="margin-top:0;margin-bottom:10px;">Прикрепите чёткие фото без бликов и нажмите синюю кнопку — поля ниже заполнятся автоматически.</div>
 
         <div class="field">
           <label>🪪 Фото ВУ (обе стороны, 1–2 фото) <span class="req">*</span></label>
@@ -466,6 +466,7 @@
           showLockedScreen((json && json.message) || 'Эта одноразовая ссылка уже была использована или срок её действия истёк. Запросите новую ссылку у арендодателя.');
           return false;
         }
+        if (json && json.aiIntakeWeb === false) applyAiIntakeVisibility(false);
         LINK_VERIFIED = true;
         return true;
       } catch (e) {
@@ -490,6 +491,7 @@
           json = await jsonpGet({ action: 'formInit', tok: FORM_TOKEN }, 15000);
         }
         if (json && json.ok && json.data) {
+          if (json.data.aiIntakeWeb === false) applyAiIntakeVisibility(false);
           const cars = json.data.cars || json.data.choices || [];
           sel.innerHTML = '<option value="">— Выберите автомобиль —</option>' +
             cars.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
@@ -506,6 +508,19 @@
         }
       } catch (err) {
         sel.innerHTML = '<option value="">Ошибка загрузки списка авто — обновите страницу</option>';
+      }
+    }
+
+    function applyAiIntakeVisibility(enabled) {
+      const btn = document.getElementById('ocrAutoFillBtn');
+      const stBox = document.getElementById('ocrStatusBox');
+      const t = document.getElementById('step1Title');
+      const h = document.getElementById('step1Hint');
+      if (!enabled) {
+        if (btn) btn.classList.add('hidden');
+        if (stBox) stBox.classList.add('hidden');
+        if (t) t.textContent = '1. Загрузите фото документов';
+        if (h) h.textContent = 'Прикрепите чёткие фото без бликов и заполните поля анкеты ниже.';
       }
     }
 
