@@ -359,6 +359,43 @@
     .msg { padding: 16px; border-radius: 10px; background: var(--card-bg); text-align: center; font-size: 14px; margin-bottom: 10px; }
     .error { color: #d93025; border: 1px solid #f5c2c7; background: #f8d7da; }
     .hidden { display: none !important; }
+    .feat-modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.62);
+      z-index: 9990; display: flex; align-items: flex-end; justify-content: center;
+      padding: 10px;
+    }
+    .feat-modal-box {
+      width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+      background: var(--card-bg); color: var(--text); border-radius: 16px;
+      padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    }
+    .feat-modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(148,163,184,0.25);
+    }
+    .feat-group-title {
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--btn); margin: 12px 0 6px;
+    }
+    .feat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 9px; border-radius: 10px; background: var(--bg); margin-bottom: 6px;
+    }
+    .feat-row-info { flex: 1; min-width: 0; }
+    .feat-row-lbl { font-size: 13px; font-weight: 700; line-height: 1.25; }
+    .feat-row-desc { font-size: 11px; color: var(--hint); line-height: 1.3; margin-top: 2px; }
+    .feat-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .feat-switch input { opacity: 0; width: 0; height: 0; }
+    .feat-slider {
+      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+      border-radius: 24px; transition: 0.2s;
+    }
+    .feat-slider:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+    }
+    .feat-switch input:checked + .feat-slider { background: #16a34a; }
+    .feat-switch input:checked + .feat-slider:before { transform: translateX(20px); }
   </style>
 </head>
 <body>
@@ -400,6 +437,7 @@
 
     <div id="ownerScopeBar" class="evening-bar hidden" style="margin-bottom:10px;">
       <select id="ownerScopeSelect" onchange="onOwnerScopeChange()" style="flex:1;font-weight:700;"></select>
+      <button type="button" id="btnPartnerRights" class="btn-copy hidden" style="white-space:nowrap;" onclick="openOwnerFeaturesModal()">⚙️ Права</button>
     </div>
     <div class="stats" id="statsBar">
       <div class="stat-box"><div class="stat-val" id="stFree">0</div><div class="stat-lbl">Свободны</div></div>
@@ -523,7 +561,7 @@
     </div>
 
     <div id="blacklistSection" class="hidden">
-      <div class="evening-bar">
+      <div class="evening-bar" id="blAddBar">
         <button class="btn-evening bl-add-btn" onclick="toggleManualBlForm()">➕ Добавить водителя в Чёрный список</button>
       </div>
       <div id="manualBlForm" class="card hidden">
@@ -712,6 +750,29 @@
     </div>
   </div>
 
+  <div id="ownerFeaturesModal" class="feat-modal-overlay hidden" onclick="if(event.target===this) closeOwnerFeaturesModal()">
+    <div class="feat-modal-box">
+      <div class="feat-modal-head">
+        <strong style="font-size:15px;">⚙️ Права партнёров (19 тумблеров)</strong>
+        <button type="button" class="btn-copy" style="padding:5px 10px;" onclick="closeOwnerFeaturesModal()">✕</button>
+      </div>
+      <div class="field-group full" style="margin-bottom:8px;">
+        <label class="field-lbl" for="featModalOwnerSel">Выберите собственника</label>
+        <select id="featModalOwnerSel" onchange="renderOwnerFeaturesModalBody()"></select>
+      </div>
+      <div class="preset-row" style="margin-bottom:8px;">
+        <button type="button" class="tpl-chip" onclick="applyOwnerPresetInModal('base')">🔹 База</button>
+        <button type="button" class="tpl-chip" onclick="applyOwnerPresetInModal('standard')">⚡ Стандарт</button>
+        <button type="button" class="tpl-chip" onclick="applyOwnerPresetInModal('full_ai')">🤖 Полный ИИ</button>
+      </div>
+      <div id="featModalBody"></div>
+      <div class="actions" style="margin-top:12px;position:sticky;bottom:0;background:var(--card-bg);padding-top:8px;">
+        <button type="button" class="btn-oil-done" style="flex:1.5;" id="btnSaveOwnerFeatures" onclick="saveOwnerFeaturesFromModal(this)">💾 Сохранить права</button>
+        <button type="button" class="btn-copy" style="flex:0.8;" onclick="closeOwnerFeaturesModal()">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbyCrSG7THfyEDdmXpjdiqqNBHYRejSTGyaehTuZvdikw_84A3bVpj2x8FDRLo4VEG8J/exec';
     const BOT_USERNAME = 'Autopark_krsk_bot';
@@ -775,6 +836,9 @@
     let currentOwnerScope = 'all';
     let activeOwnerInfo = null;
     let ownersDirectory = [];
+    let currentFeatures = {};
+    let featuresCatalog = [];
+    let featurePresets = {};
     let preferJsonp = false;
     let finPeriodsInitialized = false;
     let toastTimer = null;
@@ -797,6 +861,13 @@
       if (permKey === 'osago_to_view' && perms.includes('osago_to_edit')) return true;
       if (permKey === 'dayoff' && perms.includes('payments')) return true;
       return false;
+    }
+
+    function hasFeature(featKey) {
+      if (!currentUser) return false;
+      if (currentUser.role === 'admin' || currentUser.isSuperAdmin) return true;
+      if (!currentFeatures || typeof currentFeatures !== 'object') return true;
+      return currentFeatures[featKey] !== false;
     }
 
     function normPlateKey(raw) {
@@ -1093,25 +1164,29 @@
         if (!allowed || n <= 0) { el.classList.add('hidden'); return; }
         el.textContent = String(n); el.classList.remove('hidden');
       };
-      setBadge('modBadge', hasPerm('moderation'), pendingCount);
-      setBadge('finesBadge', hasPerm('fines'), newFinesCount);
+      const modOn = hasPerm('moderation') && hasFeature('moderation_mode');
+      const finesOn = hasPerm('fines') && hasFeature('fines');
+      const npdOn = hasPerm('finance') && hasFeature('finances') && hasFeature('npd_receipts');
+
+      setBadge('modBadge', modOn, pendingCount);
+      setBadge('finesBadge', finesOn, newFinesCount);
       setBadge('blBadge', hasPerm('blacklist'), blacklistCount);
-      setBadge('npdBadge', hasPerm('finance'), pendingNpdCount);
+      setBadge('npdBadge', npdOn, pendingNpdCount);
 
       const pBanner = document.getElementById('pendingBanner');
-      if (hasPerm('moderation') && Number(pendingCount) > 0) {
+      if (modOn && Number(pendingCount) > 0) {
         document.getElementById('pendingBannerText').textContent = `🕵️ Заявок на проверке: ${pendingCount}`;
         pBanner.classList.remove('hidden');
       } else pBanner.classList.add('hidden');
 
       const fBanner = document.getElementById('finesBanner');
-      if (hasPerm('fines') && Number(newFinesCount) > 0) {
+      if (finesOn && Number(newFinesCount) > 0) {
         document.getElementById('finesBannerText').textContent = `🚓 Новых штрафов ГИБДД: ${newFinesCount}`;
         fBanner.classList.remove('hidden');
       } else fBanner.classList.add('hidden');
 
       const nBanner = document.getElementById('npdBanner');
-      if (hasPerm('finance') && Number(pendingNpdCount) > 0) {
+      if (npdOn && Number(pendingNpdCount) > 0) {
         document.getElementById('npdBannerText').textContent = `🧾 Невыбитых чеков НПД: ${pendingNpdCount}`;
         nBanner.classList.remove('hidden');
       } else nBanner.classList.add('hidden');
@@ -1197,9 +1272,9 @@
       const map = [
         { tab: 'fleet',      btn: 'tabFleetBtn',   ok: hasPerm('fleet_view') },
         { tab: 'drivers',    btn: 'tabDriversBtn', ok: hasPerm('drivers_view') },
-        { tab: 'finance',    btn: 'tabFinanceBtn', ok: hasPerm('finance') },
-        { tab: 'moderation', btn: 'tabModBtn',     ok: hasPerm('moderation') },
-        { tab: 'fines',      btn: 'tabFinesBtn',   ok: hasPerm('fines') },
+        { tab: 'finance',    btn: 'tabFinanceBtn', ok: hasPerm('finance') && hasFeature('finances') },
+        { tab: 'moderation', btn: 'tabModBtn',     ok: hasPerm('moderation') && hasFeature('moderation_mode') },
+        { tab: 'fines',      btn: 'tabFinesBtn',   ok: hasPerm('fines') && hasFeature('fines') },
         { tab: 'blacklist',  btn: 'tabBlBtn',      ok: hasPerm('blacklist') },
         { tab: 'osago',      btn: 'tabOsagoBtn',   ok: hasPerm('osago_to_view') },
         { tab: 'to',         btn: 'tabToBtn',      ok: hasPerm('osago_to_view') },
@@ -1225,16 +1300,27 @@
         currentUser = data.user;
         allCars = data.cars || [];
 
-        const roleLabels = { admin: 'главный', owner: 'владелец', manager: 'помощник', mechanic: 'помощник', viewer: 'просмотр' };
+        const roleLabels = { admin: 'админ', owner: 'партнёр', manager: 'помощник', mechanic: 'помощник', viewer: 'просмотр' };
+        currentFeatures = (data.features && typeof data.features === 'object') ? data.features : {};
+        featuresCatalog = Array.isArray(data.featuresCatalog) ? data.featuresCatalog : [];
+        featurePresets = (data.featurePresets && typeof data.featurePresets === 'object') ? data.featurePresets : {};
         activeOwnerInfo = data.activeOwnerInfo || null;
         ownersDirectory = Array.isArray(data.owners) ? data.owners : [];
+
         const scopeBar = document.getElementById('ownerScopeBar');
         const scopeSel = document.getElementById('ownerScopeSelect');
-        if (currentUser.role === 'admin' && ownersDirectory.length > 0 && scopeBar && scopeSel) {
-          const totalCnt = ownersDirectory.reduce((acc, o) => acc + (Number(o.carsCount) || 0), 0);
-          scopeSel.innerHTML = `<option value="all">🏢 Все собственники (${totalCnt} авто)</option>` +
-            ownersDirectory.map(o => `<option value="${escapeHtml(o.id)}">${o.id === 'main' ? '👑' : '🤝'} ${escapeHtml(o.shortName)} (${o.carsCount || 0} авто)</option>`).join('');
-          scopeSel.value = data.activeOwnerScope || currentOwnerScope || 'all';
+        const rightsBtn = document.getElementById('btnPartnerRights');
+        if (currentUser.role === 'admin' && scopeBar && scopeSel) {
+          if (ownersDirectory.length > 0) {
+            const totalCnt = ownersDirectory.reduce((acc, o) => acc + (Number(o.carsCount) || 0), 0);
+            scopeSel.innerHTML = `<option value="all">🏢 Все партнёры (${totalCnt} авто)</option>` +
+              ownersDirectory.map(o => `<option value="${escapeHtml(o.id)}">🤝 ${escapeHtml(o.shortName)} (${o.carsCount || 0} авто)</option>`).join('');
+            scopeSel.value = data.activeOwnerScope || currentOwnerScope || 'all';
+            if (rightsBtn) rightsBtn.classList.remove('hidden');
+          } else {
+            scopeSel.innerHTML = '<option value="all">🏢 Партнёров пока нет — добавьте /add_partner</option>';
+            if (rightsBtn) rightsBtn.classList.add('hidden');
+          }
           scopeBar.classList.remove('hidden');
         } else if (scopeBar) {
           scopeBar.classList.add('hidden');
@@ -1247,13 +1333,15 @@
         document.getElementById('stService').textContent = data.counts.service;
         document.getElementById('statsBar').classList.toggle('hidden', !(hasPerm('fleet_view') || hasPerm('osago_to_view')));
 
-        document.getElementById('btnNewForm').classList.toggle('hidden', !(hasPerm('drivers_manage') || hasPerm('moderation')));
-        document.getElementById('driversEveningBar').classList.toggle('hidden', !hasPerm('payments'));
+        document.getElementById('btnNewForm').classList.toggle('hidden', !((hasPerm('drivers_manage') || hasPerm('moderation')) && hasFeature('one_time_links')));
+        document.getElementById('driversEveningBar').classList.toggle('hidden', !(hasPerm('payments') && hasFeature('finances')));
         document.getElementById('drvFilterDebt').classList.toggle('hidden', !(hasPerm('drivers_manage') || hasPerm('payments')));
-        const canOsagoFin = hasPerm('osago_to_edit') || hasPerm('finance');
+        const canOsagoFin = hasPerm('osago_to_edit') || (hasPerm('finance') && hasFeature('finances'));
         document.getElementById('osagoTopBar').classList.toggle('hidden', !canOsagoFin);
         document.getElementById('btnSyncOsago').classList.toggle('hidden', !hasPerm('osago_to_edit'));
-        document.getElementById('oilBroadcastBar').classList.toggle('hidden', !hasPerm('osago_to_edit'));
+        document.getElementById('oilBroadcastBar').classList.toggle('hidden', !(hasPerm('osago_to_edit') && hasFeature('photocontrol')));
+        const blAddBar = document.getElementById('blAddBar');
+        if (blAddBar) blAddBar.classList.toggle('hidden', !hasFeature('blacklist_add'));
 
         const allowedTabs = getAllowedTabs();
         updateBadges(data.pendingCount || 0, data.newFinesCount || 0, data.blacklistCount || 0, data.pendingNpdCount || 0);
@@ -1324,7 +1412,8 @@
       const list = document.getElementById('carsList'); list.innerHTML = '';
       if (!hasPerm('fleet_view')) return;
       const canFleetEdit = hasPerm('fleet_edit');
-      const canAddExpense = hasPerm('finance');
+      const canAddExpense = hasPerm('finance') && hasFeature('finances');
+      const canGps = canFleetEdit && hasFeature('gps_module');
       const filtered = allCars.map((c, idx) => ({ car: c, order: idx + 1 })).filter(item => currentFilter === 'all' || String(item.car.status || '').toLowerCase().trim() === currentFilter);
       if (!filtered.length) { list.innerHTML = '<div class="msg">Нет автомобилей с выбранным статусом</div>'; return; }
 
@@ -1348,7 +1437,7 @@
           editHtml += `<div class="actions">
             ${canFleetEdit ? `<button class="btn-copy js-car-toggle" style="flex:1;">✏️ ТС</button>` : ''}
             ${canAddExpense ? `<button class="btn-warn js-exp-toggle" style="flex:1;">🔧 Расход</button>` : ''}
-            ${canFleetEdit ? `<button class="btn-tg js-gps-toggle" style="flex:1;">🛰️ GPS${hasGps ? ' ✓' : ''}</button>` : ''}
+            ${canGps ? `<button class="btn-tg js-gps-toggle" style="flex:1;">🛰️ GPS${hasGps ? ' ✓' : ''}</button>` : ''}
           </div>`;
         }
 
@@ -1433,9 +1522,11 @@
         if (canFleetEdit) {
           card.querySelector('.js-st-save').addEventListener('click', (e) => changeStatus(c.plate, selectId, e.target));
           card.querySelector('.js-car-toggle').addEventListener('click', () => toggleCarPanel('car'));
-          card.querySelector('.js-gps-toggle').addEventListener('click', () => toggleCarPanel('gps'));
+          const gpsTglBtn = card.querySelector('.js-gps-toggle');
+          if (gpsTglBtn) gpsTglBtn.addEventListener('click', () => toggleCarPanel('gps'));
           card.querySelector('.js-car-save').addEventListener('click', (e) => saveCarCard(c, p, e.target));
-          card.querySelector('.js-gps-save').addEventListener('click', (e) => saveCarGps(c, gp, e.target));
+          const gpsSaveBtn = card.querySelector('.js-gps-save');
+          if (gpsSaveBtn) gpsSaveBtn.addEventListener('click', (e) => saveCarGps(c, gp, e.target));
 
           const getGpsCreds = () => ({
             sim: document.getElementById(gp + 'sim').value.trim(),
@@ -1841,8 +1932,7 @@
 
           <div class="actions">
             <button class="btn-warn js-mod-edit-toggle" style="flex:1;">✏️ Поправить</button>
-            <button class="btn-oil-done js-mod-approve" style="flex:1.4;">✅ Одобрить и 3 PDF</button>
-            <button class="btn-danger js-mod-spam" style="flex:0.9;">🗑 Спам</button>
+            ${hasFeature('self_approve') ? `<button class="btn-oil-done js-mod-approve" style="flex:1.4;">✅ Одобрить и 3 PDF</button><button class="btn-danger js-mod-spam" style="flex:0.9;">🗑 Спам</button>` : `<span style="font-size:11.5px;color:var(--hint);align-self:center;">⏳ Одобряет админ</span>`}
           </div>
 
           <div class="expand-panel hidden js-mod-edit-panel">
@@ -1884,8 +1974,8 @@
 
         eToggle.addEventListener('click', () => ePanel.classList.toggle('hidden'));
         eSave.addEventListener('click', () => savePendingEdits(item, mp, eSave, aBtn));
-        aBtn.addEventListener('click', () => approvePendingApp(item, aBtn, sBtn));
-        sBtn.addEventListener('click', () => deleteSpamPendingApp(item, sBtn, aBtn));
+        if (aBtn) aBtn.addEventListener('click', () => approvePendingApp(item, aBtn, sBtn));
+        if (sBtn) sBtn.addEventListener('click', () => deleteSpamPendingApp(item, sBtn, aBtn));
       });
     }
 
@@ -1954,7 +2044,7 @@
       const oldText = saveBtn.textContent;
       saveBtn.textContent = 'Сохранение...';
       saveBtn.disabled = true;
-      if (approveBtn) approveBtn.disabled = true;
+      if (approveBtn) if (approveBtn) approveBtn.disabled = true;
 
       try {
         const res = await callApi('updatePendingApp', payload, 25000);
@@ -1963,23 +2053,23 @@
       } catch (err) {
         saveBtn.textContent = oldText;
         saveBtn.disabled = false;
-        if (approveBtn) approveBtn.disabled = false;
+        if (approveBtn) if (approveBtn) approveBtn.disabled = false;
         showError(err);
       }
     }
 
     async function approvePendingApp(item, approveBtn, spamBtn) {
       if (!(await askConfirm(`Одобрить заявку ${item.fio} (${item.car || 'ТС'}) и выпустить 3 PDF?`))) return;
-      const oldText = approveBtn.textContent; approveBtn.textContent = 'Оформляем 3 PDF...'; approveBtn.disabled = true; spamBtn.disabled = true;
+      const oldText = approveBtn.textContent; approveBtn.textContent = 'Оформляем 3 PDF...'; if (approveBtn) approveBtn.disabled = true; if (spamBtn) spamBtn.disabled = true;
       try { const res = await callApi('approveApp', { appId: item.appId }, 45000); notifyUser(`✅ ${res.message || 'Заявка одобрена!'}`); await loadInitial(); }
-      catch (err) { approveBtn.textContent = oldText; approveBtn.disabled = false; spamBtn.disabled = false; showError(err); }
+      catch (err) { approveBtn.textContent = oldText; if (approveBtn) approveBtn.disabled = false; if (spamBtn) spamBtn.disabled = false; showError(err); }
     }
 
     async function deleteSpamPendingApp(item, spamBtn, approveBtn) {
       if (!(await askConfirm(`Удалить заявку ${item.fio} как спам и отправить фото в корзину Диска?`))) return;
-      const oldText = spamBtn.textContent; spamBtn.textContent = 'Удаляем...'; spamBtn.disabled = true; approveBtn.disabled = true;
+      const oldText = spamBtn.textContent; spamBtn.textContent = 'Удаляем...'; if (spamBtn) spamBtn.disabled = true; if (approveBtn) approveBtn.disabled = true;
       try { await callApi('deleteSpamApp', { appId: item.appId }, 20000); notifyUser('🗑 Спам-заявка удалена.'); await loadInitial(); }
-      catch (err) { spamBtn.textContent = oldText; spamBtn.disabled = false; approveBtn.disabled = false; showError(err); }
+      catch (err) { spamBtn.textContent = oldText; if (spamBtn) spamBtn.disabled = false; if (approveBtn) approveBtn.disabled = false; showError(err); }
     }
     /* ==================== ШТРАФЫ ГИБДД ==================== */
 
@@ -2142,19 +2232,69 @@
     function renderBlacklist() {
       const list = document.getElementById('blacklistList'); list.innerHTML = '';
       const q = String(document.getElementById('blSearch').value || '').trim().toLowerCase();
-      const filtered = allBlacklist.filter(it => !q || [it.fio, it.phone, it.passport, it.vu, it.plate, it.reason].join(' ').toLowerCase().includes(q));
+      const filtered = allBlacklist.filter(it => !q || [it.fio, it.phone, it.passport, it.vu, it.plate, it.reason, it.addedBy].join(' ').toLowerCase().includes(q));
       if (!filtered.length) { list.innerHTML = `<div class="msg">${q ? 'По вашему запросу совпадений нет ✅' : 'Чёрный список пока пуст.'}</div>`; return; }
+      const isAdminUser = !!(currentUser && (currentUser.role === 'admin' || currentUser.isSuperAdmin));
 
-      filtered.forEach(it => {
+      filtered.forEach((it, idx) => {
+        const ep = `bledit_${idx}_`;
         const card = document.createElement('div'); card.className = 'card card-bl-alert';
+        const adminControls = isAdminUser ? `
+          <div class="actions">
+            <button class="btn-warn js-bl-edit-toggle" style="flex:1;">✏️ Редактировать</button>
+            <button class="btn-copy js-bl-del" style="flex:1;">🔓 Убрать из ЧС</button>
+          </div>
+          <div class="expand-panel hidden js-bl-edit-panel">
+            <div class="pay-subhead" style="margin-top:0;">✏️ Правка записи ЧС (только админ)</div>
+            <div class="doc-edit">
+              <div class="field-group full"><label class="field-lbl" for="${ep}fio">ФИО</label><input type="text" id="${ep}fio" class="field-input" value="${escapeHtml(it.fio || '')}"></div>
+              <div class="field-group"><label class="field-lbl" for="${ep}phone">Телефон</label><input type="tel" id="${ep}phone" class="field-input" value="${escapeHtml(it.phone || '')}"></div>
+              <div class="field-group"><label class="field-lbl" for="${ep}plate">Госномер</label><input type="text" id="${ep}plate" class="field-input" value="${escapeHtml(it.plate || '')}"></div>
+              <div class="field-group"><label class="field-lbl" for="${ep}pass">Паспорт</label><input type="text" id="${ep}pass" class="field-input" value="${escapeHtml(it.passport || '')}"></div>
+              <div class="field-group"><label class="field-lbl" for="${ep}vu">ВУ</label><input type="text" id="${ep}vu" class="field-input" value="${escapeHtml(it.vu || '')}"></div>
+              <div class="field-group full"><label class="field-lbl" for="${ep}reason">Причина *</label><input type="text" id="${ep}reason" class="field-input" value="${escapeHtml(it.reason || '')}"></div>
+              <div class="field-group full"><label class="field-lbl" for="${ep}debt">Долг / ущерб (₽)</label><input type="text" inputmode="numeric" id="${ep}debt" class="field-input" value="${it.debt || 0}"></div>
+              <button class="btn-save btn-full js-bl-edit-save">💾 Сохранить изменения</button>
+            </div>
+          </div>` : '';
+
         card.innerHTML = `
           <div class="card-top"><span class="plate">${escapeHtml(it.fio || 'Без имени')}</span><span class="status-pill st-rented">⛔ В ЧС</span></div>
-          <div class="meta">📅 ${escapeHtml(it.date || '—')} ${it.plate ? `• 🚗 <strong>${escapeHtml(it.plate)}</strong>` : ''}<br>📱 Тел: <strong>${escapeHtml(it.phone || '—')}</strong><br>🛂 Паспорт: <strong>${escapeHtml(it.passport || '—')}</strong> • 🪪 ВУ: <strong>${escapeHtml(it.vu || '—')}</strong></div>
+          <div class="meta">✍️ Добавил: <strong>${escapeHtml(it.addedBy || 'Администратор')}</strong> • 📅 <strong>${escapeHtml(it.date || '—')}</strong>${it.plate ? `<br>🚗 Авто: <strong>${escapeHtml(it.plate)}</strong>` : ''}<br>📱 Тел: <strong>${escapeHtml(it.phone || '—')}</strong><br>🛂 Паспорт: <strong>${escapeHtml(it.passport || '—')}</strong> • 🪪 ВУ: <strong>${escapeHtml(it.vu || '—')}</strong></div>
           <div class="bl-warning-box" style="margin-bottom:8px;">Причина: ${escapeHtml(it.reason || '—')}${it.debt > 0 ? `<br>💸 Долг / ущерб: ${fmtMoney(it.debt)} ₽` : ''}</div>
-          <div class="actions"><button class="btn-copy js-bl-del" style="width:100%;">🔓 Убрать из Чёрного списка</button></div>`;
+          ${adminControls}`;
         list.appendChild(card);
-        card.querySelector('.js-bl-del').addEventListener('click', (e) => removeBlacklistItem(it, e.target));
+        if (isAdminUser) {
+          const delBtn = card.querySelector('.js-bl-del');
+          const edTgl = card.querySelector('.js-bl-edit-toggle');
+          const edPanel = card.querySelector('.js-bl-edit-panel');
+          const edSave = card.querySelector('.js-bl-edit-save');
+          if (delBtn) delBtn.addEventListener('click', (e) => removeBlacklistItem(it, e.target));
+          if (edTgl && edPanel) edTgl.addEventListener('click', () => edPanel.classList.toggle('hidden'));
+          if (edSave) edSave.addEventListener('click', (e) => saveEditBlacklistItem(it, ep, e.target));
+        }
       });
+    }
+
+    async function saveEditBlacklistItem(it, ep, btn) {
+      const reason = document.getElementById(ep + 'reason').value.trim();
+      if (!reason) return notifyUser('Причина не может быть пустой.');
+      const old = btn.textContent; btn.textContent = 'Сохраняем...'; btn.disabled = true;
+      try {
+        await callApi('updateBlacklist', {
+          blId: it.blId,
+          fio: document.getElementById(ep + 'fio').value.trim(),
+          phone: document.getElementById(ep + 'phone').value.trim(),
+          plate: document.getElementById(ep + 'plate').value.trim().toUpperCase(),
+          passport: document.getElementById(ep + 'pass').value.trim(),
+          vu: document.getElementById(ep + 'vu').value.trim(),
+          reason,
+          debt: cleanNumStr(document.getElementById(ep + 'debt').value)
+        }, 20000);
+        notifyUser('✅ Запись Чёрного списка обновлена!');
+        await loadBlacklist();
+      } catch (err) { showError(err); }
+      finally { btn.textContent = old; btn.disabled = false; }
     }
 
     async function saveManualBlacklist(btn) {
@@ -2856,10 +2996,10 @@
         if (!baseVal) return notifyUser('Сначала введите текущий пробег автомобиля (км).');
         if (!(await askConfirm(`Зафиксировать замену масла для ${plate} на пробеге ${Number(baseVal).toLocaleString('ru-RU')} км?`))) return;
       }
-      const old = activeBtn.textContent; activeBtn.textContent = 'Сохранение...'; activeBtn.disabled = true; if (otherBtn) otherBtn.disabled = true;
+      const old = activeBtn.textContent; activeBtn.textContent = 'Сохранение...'; activeBtn.disabled = true; if (otherBtn) if (otherBtn) otherBtn.disabled = true;
       try { await callApi('setOil', { plate, currentMileage: curVal, lastOilMileage: lastVal, markChanged: markChanged ? 'true' : 'false' }); await loadInitial(); }
       catch (err) { showError(err); }
-      finally { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) otherBtn.disabled = false; }
+      finally { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) if (otherBtn) otherBtn.disabled = false; }
     }
 
     function switchTab(tab) {
@@ -2918,7 +3058,9 @@
 
       const canManage = hasPerm('drivers_manage');
       const canPay = hasPerm('payments');
-      const canBl = hasPerm('blacklist');
+      const canBl = hasPerm('blacklist') && hasFeature('blacklist_add');
+      const canNpd = hasFeature('npd_receipts');
+      const canPersonalSheet = hasFeature('personal_driver_sheet');
       const showDebtInfo = canManage || canPay;
 
       const sorted = [...allDrivers].sort((a, b) => (String(a.rentalStatus || '').toLowerCase() === 'сдал' ? 1 : 0) - (String(b.rentalStatus || '').toLowerCase() === 'сдал' ? 1 : 0));
@@ -3040,7 +3182,7 @@
                   <div class="field-group full"><label class="field-lbl" for="${pp}comment">Комментарий / за какой день</label><input type="text" id="${pp}comment" class="field-input" placeholder="Напр. За ${parseExpiryInfo(todayIso).ru}"></div>
                   <label class="check-row" for="${pp}deduct"><input type="checkbox" id="${pp}deduct"><span>🔄 Автоматически списать эту сумму с долга / штрафа</span></label>
                   <button class="btn-oil-done js-pay-save">💰 Записать оплату</button>
-                  <button class="btn-tg js-pay-npd">🧾 Текст + Мой налог</button>
+                  ${canNpd ? '<button class="btn-tg js-pay-npd">🧾 Текст + Мой налог</button>' : ''}
                   <button class="btn-copy btn-full js-pay-receipt">📋 Скопировать расписку водителю</button>
                 </div>
                 <div class="pay-subhead">2. Выгрузить PDF Акт сверки в Telegram</div>
@@ -3062,9 +3204,9 @@
                   <div class="field-group"><label class="field-lbl" for="${dateId}">Дата выдачи</label><input type="date" id="${dateId}" class="field-input" value="${escapeHtml(tsInfo.dateIso)}"></div>
                   <div class="field-group"><label class="field-lbl" for="${timeId}">Время выдачи</label><input type="time" id="${timeId}" class="field-input" value="${escapeHtml(tsInfo.timeStr)}"></div>
                   <div class="field-group full"><label class="field-lbl" for="${numId}">Номер договора</label><input type="text" id="${numId}" class="field-input" value="${escapeHtml(d.contractNo || '')}"></div>
-                  <label class="check-row" for="${fileChkId}"><input type="checkbox" id="${fileChkId}" checked><span>Создать личный файл-таблицу водителя</span></label>
-                  <button class="btn-save js-docs-send">📄 Сохранить и 3 PDF</button>
-                  <button class="btn-oil-done js-docs-file">📁 Только личный файл</button>
+                  <label class="check-row ${canPersonalSheet ? '' : 'hidden'}" for="${fileChkId}"><input type="checkbox" id="${fileChkId}" ${canPersonalSheet ? 'checked' : ''}><span>Создать личный файл-таблицу водителя</span></label>
+                  <button class="btn-save js-docs-send ${canPersonalSheet ? '' : 'btn-full'}">📄 Сохранить и 3 PDF</button>
+                  ${canPersonalSheet ? '<button class="btn-oil-done js-docs-file">📁 Только личный файл</button>' : ''}
                 </div>
               </div>`;
           }
@@ -3128,8 +3270,8 @@
             card.querySelector('.js-send-claim').addEventListener('click', (e) => sendDriverClaimPdf(d, e.target));
 
             const sDoc = card.querySelector('.js-docs-send'), fDoc = card.querySelector('.js-docs-file');
-            sDoc.addEventListener('click', () => updateDriverDocs(d, dateId, timeId, numId, fileChkId, true, sDoc, fDoc));
-            fDoc.addEventListener('click', () => updateDriverDocs(d, dateId, timeId, numId, fileChkId, false, fDoc, sDoc));
+            if (sDoc) sDoc.addEventListener('click', () => updateDriverDocs(d, dateId, timeId, numId, fileChkId, true, sDoc, fDoc));
+            if (fDoc) fDoc.addEventListener('click', () => updateDriverDocs(d, dateId, timeId, numId, fileChkId, false, fDoc, sDoc));
           }
 
           if (canBl) {
@@ -3146,7 +3288,8 @@
             fromInp.addEventListener('change', recalcDays); toInp.addEventListener('change', recalcDays);
 
             card.querySelector('.js-pay-save').addEventListener('click', (e) => saveDriverPayment(d, pp, panels.pay, e.target));
-            card.querySelector('.js-pay-npd').addEventListener('click', (e) => {
+            const npdPayBtn = card.querySelector('.js-pay-npd');
+            if (npdPayBtn) npdPayBtn.addEventListener('click', (e) => {
               const amt = cleanNumStr(document.getElementById(pp + 'amount').value);
               const title = buildLocalNpdTitle(catSel.value, carModel, d.plate, d.contractNo);
               copyNpdAndOpenMyNalog(title, amt, e.target);
@@ -3192,9 +3335,9 @@
       const fines = clearAll ? 0 : Math.max(0, Number(cleanNumStr(finesInp.value)) || 0);
       const note = clearAll ? '' : String(noteInp.value || '').trim();
       if (clearAll && !(await askConfirm(`Обнулить долг и штрафы для ${driver.name} до 0 ₽?`))) return;
-      const old = activeBtn.textContent; activeBtn.textContent = 'Сохранение...'; activeBtn.disabled = true; if (otherBtn) otherBtn.disabled = true;
+      const old = activeBtn.textContent; activeBtn.textContent = 'Сохранение...'; activeBtn.disabled = true; if (otherBtn) if (otherBtn) otherBtn.disabled = true;
       try { await callApi('setDriverDebtFines', { row: driver.row, debt: String(debt), fines: String(fines), note }, 20000); notifyUser('✅ Долг и штрафы обновлены!'); await loadDrivers(); }
-      catch (err) { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) otherBtn.disabled = false; showError(err); }
+      catch (err) { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) if (otherBtn) otherBtn.disabled = false; showError(err); }
     }
 
     function renderPaySummaryHtml(data, panel, pp) {
@@ -3254,12 +3397,12 @@
       const issueDate = document.getElementById(dateId).value.trim(), issueTime = document.getElementById(timeId).value.trim(), contractNo = document.getElementById(numId).value.trim(), createFile = sendPdfs ? document.getElementById(fileChkId).checked : true;
       if (!issueDate) return notifyUser('Выберите дату выдачи автомобиля.');
       if (!(await askConfirm(sendPdfs ? `Обновить дату/№ договора и отправить 3 PDF для ${driver.name}?` : `Создать личный файл-таблицу для ${driver.name}?`))) return;
-      const old = activeBtn.textContent; activeBtn.textContent = sendPdfs ? 'Формируем 3 PDF...' : 'Создаём файл...'; activeBtn.disabled = true; if (otherBtn) otherBtn.disabled = true;
+      const old = activeBtn.textContent; activeBtn.textContent = sendPdfs ? 'Формируем 3 PDF...' : 'Создаём файл...'; activeBtn.disabled = true; if (otherBtn) if (otherBtn) otherBtn.disabled = true;
       try {
         const res = await callApi(sendPdfs ? 'updateDriverDocs' : 'createDriverFile', { row: driver.row, issueDate, issueTime, contractNo, createPersonalFile: createFile ? 'true' : 'false', sendPdfs: sendPdfs ? 'true' : 'false' }, 45000);
         notifyUser(sendPdfs ? `✅ Договор № ${res.contractNo} и 3 PDF отправлены!` : `✅ Личный файл создан!`);
         await loadInitial();
-      } catch (err) { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) otherBtn.disabled = false; showError(err); }
+      } catch (err) { activeBtn.textContent = old; activeBtn.disabled = false; if (otherBtn) if (otherBtn) otherBtn.disabled = false; showError(err); }
     }
 
     async function returnDriverCar(driver, btn) {
@@ -3662,6 +3805,84 @@
             ? `🔗 Одноразовая ссылка на анкету скопирована!\nДействует до: ${res.expiresAtRu || '24 ч'}\n${res.url}`
             : `🔗 Одноразовая ссылка:\n${res.url}`);
         }
+      } catch (err) {
+        showError(err);
+      } finally {
+        btn.textContent = old; btn.disabled = false;
+      }
+    }
+
+    function openOwnerFeaturesModal() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      if (!ownersDirectory.length) return notifyUser('Сначала добавьте хотя бы одного партнёра командой /add_partner.');
+      const sel = document.getElementById('featModalOwnerSel');
+      sel.innerHTML = ownersDirectory.map(o => `<option value="${escapeHtml(o.id)}">🤝 ${escapeHtml(o.shortName)} (${escapeHtml(o.id)})</option>`).join('');
+      if (currentOwnerScope && currentOwnerScope !== 'all' && ownersDirectory.some(o => o.id === currentOwnerScope)) {
+        sel.value = currentOwnerScope;
+      }
+      renderOwnerFeaturesModalBody();
+      document.getElementById('ownerFeaturesModal').classList.remove('hidden');
+    }
+
+    function closeOwnerFeaturesModal() {
+      document.getElementById('ownerFeaturesModal').classList.add('hidden');
+    }
+
+    function renderOwnerFeaturesModalBody(overrideFeaturesObj) {
+      const sel = document.getElementById('featModalOwnerSel');
+      const oid = sel ? sel.value : '';
+      const own = ownersDirectory.find(o => o.id === oid);
+      const feats = overrideFeaturesObj || (own && own.features) || {};
+      const body = document.getElementById('featModalBody');
+      if (!featuresCatalog.length) {
+        body.innerHTML = '<div class="msg">Каталог тумблеров не загружен. Обновите CRM.</div>';
+        return;
+      }
+      const groups = [];
+      const groupMap = {};
+      featuresCatalog.forEach(item => {
+        if (!groupMap[item.group]) { groupMap[item.group] = []; groups.push(item.group); }
+        groupMap[item.group].push(item);
+      });
+      body.innerHTML = groups.map(g => {
+        const rows = groupMap[g].map(item => {
+          const checked = feats[item.key] !== undefined ? !!feats[item.key] : !!item.def;
+          return `<div class="feat-row">
+            <div class="feat-row-info">
+              <div class="feat-row-lbl">${escapeHtml(item.label)}</div>
+              <div class="feat-row-desc">${escapeHtml(item.desc)}</div>
+            </div>
+            <label class="feat-switch">
+              <input type="checkbox" class="js-feat-chk" data-key="${escapeHtml(item.key)}" ${checked ? 'checked' : ''}>
+              <span class="feat-slider"></span>
+            </label>
+          </div>`;
+        }).join('');
+        return `<div class="feat-group-title">${escapeHtml(g)}</div>${rows}`;
+      }).join('');
+    }
+
+    function applyOwnerPresetInModal(presetKey) {
+      const p = featurePresets && featurePresets[presetKey];
+      if (!p || !p.features) return;
+      renderOwnerFeaturesModalBody(p.features);
+      notifyUser(`Применён пресет «${p.label || presetKey}». Нажмите «Сохранить права» для записи.`);
+    }
+
+    async function saveOwnerFeaturesFromModal(btn) {
+      const oid = document.getElementById('featModalOwnerSel').value;
+      if (!oid) return;
+      const obj = {};
+      document.querySelectorAll('#featModalBody .js-feat-chk').forEach(chk => {
+        obj[chk.getAttribute('data-key')] = !!chk.checked;
+      });
+      const old = btn.textContent; btn.textContent = 'Сохраняем...'; btn.disabled = true;
+      try {
+        const res = await callApi('saveOwnerFeatures', { ownerId: oid, featuresJson: JSON.stringify(obj) }, 20000);
+        const own = ownersDirectory.find(o => o.id === oid);
+        if (own && res && res.features) own.features = res.features;
+        notifyUser(`✅ Права партнёра ${res.shortName || oid} сохранены!`);
+        closeOwnerFeaturesModal();
       } catch (err) {
         showError(err);
       } finally {
